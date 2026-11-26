@@ -2,6 +2,9 @@ window.isFridgeOpen = false;
 window.isOvenOpen = false;
 window.currentFridgeAngle = 0;
 window.currentOvenAngle = 0;
+let isDrawingBlackboard = false;
+let blackboardMode = 'chalk';
+let lastBoardUV = null;
 
 function initAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -37,6 +40,48 @@ function drawPalette() {
     }
 }
 
+function drawChalkStroke(ctx, x1, y1, x2, y2) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(246, 246, 242, 0.88)';
+    ctx.lineWidth = 8;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+    const dist = Math.hypot(x2 - x1, y2 - y1);
+    const steps = Math.max(1, Math.min(20, Math.floor(dist / 4)));
+    for (let i = 0; i <= steps; i++) {
+        const t = steps === 0 ? 0 : i / steps;
+        const px = x1 + (x2 - x1) * t;
+        const py = y1 + (y2 - y1) * t;
+        for (let d = 0; d < 3; d++) {
+            const ox = (Math.random() - 0.5) * 10;
+            const oy = (Math.random() - 0.5) * 10;
+            ctx.fillRect(px + ox, py + oy, 1.8, 1.8);
+        }
+    }
+    ctx.restore();
+}
+
+function eraseChalkStroke(ctx, x1, y1, x2, y2) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.strokeStyle = '#0e0f12';
+    ctx.lineWidth = 56;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.restore();
+}
+
 function updateCrosshair() {
     const ch = document.getElementById('crosshair');
     if (gameState === 'CHILL_ROOM') {
@@ -70,10 +115,39 @@ function pickupTabletItem() {
     showScreenMessage("TABLET ENVANTERE EKLENDİ! [Q]");
 }
 
-function onMouseDown() {
+function onMouseDown(e) {
     if (!controls.isLocked) return;
     if (interactTarget) {
         const type = interactTarget.userData.type || (interactTarget.parent && interactTarget.parent.userData.type);
+        if (type === 'ATLAS_BLACKBOARD') {
+            if (e.button === 2) {
+                blackboardMode = 'erase';
+            } else if (e.button === 0) {
+                blackboardMode = 'chalk';
+            } else {
+                return;
+            }
+            isDrawingBlackboard = true;
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            let ins = raycaster.intersectObject(interactTarget);
+            if (ins.length > 0 && ins[0].uv) {
+                const ud = interactTarget.userData;
+                if (ud && ud.ctx && ud.tex) {
+                    const w = ud.canvas ? ud.canvas.width : ud.ctx.canvas.width;
+                    const h = ud.canvas ? ud.canvas.height : ud.ctx.canvas.height;
+                    const cX = ins[0].uv.x * w, cY = (1 - ins[0].uv.y) * h;
+                    if (blackboardMode === 'erase') {
+                        eraseChalkStroke(ud.ctx, cX, cY, cX, cY);
+                    } else {
+                        drawChalkStroke(ud.ctx, cX, cY, cX, cY);
+                    }
+                    ud.tex.needsUpdate = true;
+                    lastBoardUV = { x: cX, y: cY };
+                }
+            }
+            return;
+        }
+        if (e.button !== 0) return;
         if (type === 'PICKUP_TABLET') {
             pickupTabletItem();
         } else if (type === 'ROBOT_ACTION_BTN') {
@@ -160,9 +234,14 @@ function onMouseDown() {
     }
 }
 
-function onMouseUp() { isDraggingWheel = false; isDrawing = false; lastDrawUV = null; }
+function onMouseUp() {
+    isDraggingWheel = false;
+    isDrawing = false;
+    lastDrawUV = null;
+    isDrawingBlackboard = false;
+    lastBoardUV = null;
+}
 
-// Çark durduğunda filtrelenmiş aktif havuzdan oyun seçimi yapar
 function calculateWinningGame(type) {
     if (type === 'HORROR') {
         const pool = (typeof gameList !== 'undefined' && gameList.length > 0) ? gameList : allGames;
@@ -235,7 +314,6 @@ function calculateWinningGame(type) {
     }
 }
 
-// Jumbotron ekranı güncelleme
 function updateScreen(time) {
     if (!textScreenCtx || !imageScreenCtx) return;
     if (time - lastScreenUpdate > 100) {
@@ -292,6 +370,11 @@ function init() {
     });
 
     controls.addEventListener('unlock', function () { 
+        isDraggingWheel = false;
+        isDrawing = false;
+        lastDrawUV = null;
+        isDrawingBlackboard = false;
+        lastBoardUV = null;
         releasePointerAndRestoreCursor();
         if (gameState === 'OUTER_DOOR' || isFirstStart || isTabletOpen) return; 
         if (!activeModal) openModal('escMenuUI'); 
@@ -323,12 +406,10 @@ function init() {
             } 
         }
 
-        // Q Tuşu: Tableti Aç / Kapat
         if (e.code === 'KeyQ') {
             toggleTablet();
         }
 
-        // E Tuşu: Eşya Al (Tableti Yerden Alma)
         if (e.code === 'KeyE') {
             if (interactTarget) {
                 const type = interactTarget.userData.type || (interactTarget.parent && interactTarget.parent.userData.type);
@@ -385,6 +466,29 @@ function init() {
                     ctx.lineTo(cX, cY); ctx.stroke(); targetWall.userData.tex.needsUpdate = true; lastDrawUV = { x: cX, y: cY, wall: targetWall };
                 } else { lastDrawUV = null; }
             }
+            if (isDrawingBlackboard && window.atlasBlackboardMesh) {
+                raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+                let ins = raycaster.intersectObject(window.atlasBlackboardMesh);
+                if (ins.length > 0 && ins[0].distance < 6.5 && ins[0].uv) {
+                    const ud = window.atlasBlackboardMesh.userData;
+                    if (ud && ud.ctx && ud.tex) {
+                        const w = ud.canvas ? ud.canvas.width : ud.ctx.canvas.width;
+                        const h = ud.canvas ? ud.canvas.height : ud.ctx.canvas.height;
+                        const cX = ins[0].uv.x * w, cY = (1 - ins[0].uv.y) * h;
+                        const prevX = lastBoardUV ? lastBoardUV.x : cX;
+                        const prevY = lastBoardUV ? lastBoardUV.y : cY;
+                        if (blackboardMode === 'erase') {
+                            eraseChalkStroke(ud.ctx, prevX, prevY, cX, cY);
+                        } else {
+                            drawChalkStroke(ud.ctx, prevX, prevY, cX, cY);
+                        }
+                        ud.tex.needsUpdate = true;
+                        lastBoardUV = { x: cX, y: cY };
+                    }
+                } else {
+                    lastBoardUV = null;
+                }
+            }
         }
     });
 
@@ -420,13 +524,13 @@ function init() {
     initFox();
     updateInventoryUI();
 
-    // Başlangıç filtre havuzunu oluştur
     applyFilters();
 
     window.dvdX=50;window.dvdY=50;window.dvdVx=1.5;window.dvdVy=1.0;window.dvdColor='#ff2222';
     raycaster = new THREE.Raycaster(); 
     document.addEventListener('mousedown', onMouseDown); 
     document.addEventListener('mouseup', onMouseUp);
+    document.addEventListener('contextmenu', e => { if (controls.isLocked) e.preventDefault(); });
 
     renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(window.innerWidth, window.innerHeight);
     document.getElementById('gameCanvas').appendChild(renderer.domElement);
@@ -575,7 +679,7 @@ function animate() {
         } else { 
             interactTarget = null; 
             interactText.style.display = 'none'; 
-            if (!isDrawing) isDraggingWheel = false; 
+            if (!isDrawing && !isDrawingBlackboard) isDraggingWheel = false; 
         }
     }
 
