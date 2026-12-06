@@ -494,6 +494,15 @@ const allGames = [
     "steamId": "4716540",
     "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4716540/3a66b5cc5ce2023125c5afcadddc198207ee7d4c/header.jpg?t=1782930309",
     "year": 2026
+  },
+  {
+    "name": "Photomaly",
+    "type": "Korku",
+    "playtime": "Belirtilmedi",
+    "desc": "PSX tarzı görsellere sahip, birinci şahıs bakış açılı bir korku oyunu. Babandan kalan fotoğraf stüdyosunu işlet: malzemeleri yenile, geliştirmeler satın al, müşterilerin fotoğraflarını çek ve siparişlerini bas. Ama tuhaf olaylar yaşanmaya başlıyor ve banyosunu yaptığın her film seni gizemli bir varlığa biraz daha yaklaştırıyor.",
+    "steamId": "4286120",
+    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4286120/18b61f7a1390d9f0d80c5d9058a8f1ee78884fef/header.jpg?t=1793034624",
+    "year": 2026
   }
 ];
 
