@@ -45,7 +45,7 @@ let robotButtonMeshes = [];
 let foxGroup = null;
 let foxWalkAction = null;
 
-// Envanter & Tablet Global Değişkenleri
+// Envanter, Tablet & El Feneri Değişkenleri
 let hasTablet = false;
 let isTabletOpen = false;
 let tabletMesh = null;
@@ -53,5 +53,21 @@ let lastWonGame = null;
 let tabletActiveTab = 'HORROR';
 let tabletActiveTimeFilter = 'all';
 
-// Aktif Filtrelenmiş Oyun Listesi (Başlangıçta tüm oyunlar)
+let hasFlashlight = false;
+let isFlashlightOn = false;
+let flashlightSpot = null;
+let flashlightMesh = null;
+
+// Tek Parça Ev: Kapılar, Duvar Engelleri & Elektrik Şalteri
+let houseDoors = {};
+let roomGroups = {};
+let roomMixers = [];
+let outerDoorOpenedFrom = null;
+let wallOccluders = [];
+let housePowerOn = true;
+let housePoweredLights = [];
+let breakerLeverPivot = null;
+let breakerLedMat = null;
+
+// Aktif Filtrelenmiş Oyun Listesi
 let gameList = (typeof allGames !== 'undefined') ? [...allGames] : [];
