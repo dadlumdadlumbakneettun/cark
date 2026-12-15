@@ -313,6 +313,20 @@ window.updateInventoryUI = function() {
     slot1.classList.remove('has-item');
     item1.innerHTML = '';
   }
+
+  const slot2 = document.getElementById('invSlot2');
+  const item2 = document.getElementById('slotItem2');
+  if (slot2 && item2) {
+    if (hasFlashlight) {
+      slot2.classList.add('has-item');
+      slot2.classList.toggle('active-item', !!isFlashlightOn);
+      const col = isFlashlightOn ? '#ffd740' : '#b0b8c8';
+      item2.innerHTML = `<svg style="width:36px;height:36px;filter:drop-shadow(0 0 6px ${isFlashlightOn ? 'rgba(255,215,64,0.85)' : 'rgba(176,184,200,0.35)'});" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"></path><line x1="6" y1="6" x2="18" y2="6"></line><line x1="12" y1="12" x2="12" y2="14"></line></svg>`;
+    } else {
+      slot2.classList.remove('has-item', 'active-item');
+      item2.innerHTML = '';
+    }
+  }
 };
 
 window.toggleTablet = function() {
