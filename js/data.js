@@ -459,7 +459,7 @@ const allGames = [
     "image": "https://i.ytimg.com/vi/pSuUbhb2Vws/maxresdefault.jpg",
     "year": 2022
   },
-  {
+ {
     "name": "Among Ashes",
     "type": "Korku",
     "playtime": "2 saat üstü",
@@ -467,15 +467,6 @@ const allGames = [
     "steamId": "2430900",
     "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/2430900/header.jpg?t=1753432351",
     "year": 2025
-  },
-  {
-    "name": "Tales of Fear - Episode Zero",
-    "type": "Korku",
-    "playtime": "1-2 saat arası",
-    "desc": "Gerçek ile kurgu arasındaki farkı ayırt edebilir misin? Üç kısa korku hikayesini deneyimle ve hangilerinin doğru, hangilerinin sadece hayal gücümüzün bir parçası olduğuna dair ipuçları topla. Kahramanın bakış açısına dal ve dünyanın dört bir yanından ürkütücü hikayeleri keşfet.",
-    "steamId": "4191350",
-    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4191350/7146f23cf20f1ea447628040197fcc7e65a4e579/header.jpg?t=1791069519",
-    "year": 2026
   },
   {
     "name": "BrokenLore: DON’T LIE",
@@ -496,12 +487,30 @@ const allGames = [
     "year": 2026
   },
   {
-    "name": "Photomaly",
+    "name": "Scawy Game",
     "type": "Korku",
-    "playtime": "Belirtilmedi",
-    "desc": "PSX tarzı görsellere sahip, birinci şahıs bakış açılı bir korku oyunu. Babandan kalan fotoğraf stüdyosunu işlet: malzemeleri yenile, geliştirmeler satın al, müşterilerin fotoğraflarını çek ve siparişlerini bas. Ama tuhaf olaylar yaşanmaya başlıyor ve banyosunu yaptığın her film seni gizemli bir varlığa biraz daha yaklaştırıyor.",
-    "steamId": "4286120",
-    "image": "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/4286120/18b61f7a1390d9f0d80c5d9058a8f1ee78884fef/header.jpg?t=1793034624",
+    "playtime": "1-2 saat arası",
+    "desc": "Başarısız bir korku yazarı olan Kenguin Sting, başyapıtını yazmak için asset store'dan ucuz bir ev satın alır; kızı ve köpeğiyle taşındığı bu evde 4 gün 4 gece hayatta kalması, üç kediyi beslemesi, Büyükannenin haplarını içmesini sağlaması ve evdeki varlığı yenmesi gerekir. Klişe korku oyunlarıyla dalga geçen absürt bir parodi korku oyunu.",
+    "steamId": "4992660",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4992660/dcc3542b24ac23fcb46cda2cde1a08b4309964f0/header.jpg?t=1796039927",
+    "year": 2026
+  },
+  {
+    "name": "Trees Hate You",
+    "type": "Macera, Öfke",
+    "playtime": "2 saat üstü",
+    "desc": "Ormanda yapılan bir pikniğin ardından eve dönmeye çalışırken etraftaki ağaçların ve doğanın sizi sürekli tuzağa düşürdüğü, zorbalık ettiği ve yoldan çıkardığı tuzak ve şaka odaklı komik ve sinir bozucu bir macera/öfke oyunu.",
+    "steamId": "4171850",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4171850/4550c09c2fa41435b7b695f31460bea297d4ce15/header.jpg?t=1794837394",
+    "year": 2026
+  },
+  {
+    "name": "Playable Archive",
+    "type": "Korku",
+    "playtime": "30-1 saat arası",
+    "desc": "İsimsiz bir ihbarcıdan sızdırılan ve açıklanamayan olayları içeren bir arşivi konu alan ücretsiz kısa korku oyunu. New England'lı bir çiftin ev tadilatı sırasında gizemli bir nesneye rastlamasıyla başlayan olaylarda iblis çağırma ritüelleri, ölülerle iletişim ve farklı zaman çizelgeleri deneyimlenir. Kayıt sistemi yoktur, tek oturuşta bitirilmesi gerekir.",
+    "steamId": "5356470",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5356470/3e3dd7a994a836e1d4402e10821822658e4fba76/header.jpg?t=1793026232",
     "year": 2026
   }
 ];
@@ -834,6 +843,16 @@ const chillGames = [
     "tags": [
       "chill"
     ]
+  },
+  {
+    "name": "Dressmaker",
+    "desc": "Gerçek terzilikten ilham alan chill bir zanaat ve simülasyon oyunu. Eskiz defterinde tasarım yapıp kumaş seçerek kalıp parçalarını kes, manken üzerinde önizle, dikiş makinesinde dik ve düğme, dantel gibi aksesuarlarla süsleyerek müşterilere teslim et.",
+    "img": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4019220/f1cd08127872e60e4c47a4bc3e40d682d94741bf/header.jpg?t=1797447800",
+    "time": "30-35 Saat",
+    "tags": [
+      "üretim",
+      "chill"
+    ]
   }
 ];
 
@@ -844,6 +863,5 @@ const favoriteGames = [
   "No, I'm not a Human",
   "Last Report",
   "Good Pizza Great Pizza",
-  "FIGHT-QUEST",
-  "Tales of Fear - Episode Zero"
+  "FIGHT-QUEST"
 ];
