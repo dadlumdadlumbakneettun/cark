@@ -297,6 +297,48 @@ function buildAtlasRoom() {
         return prepTex(c, 1, 1);
     }
 
+    const _mirrorWorldPos = new THREE.Vector3();
+    const _mirrorNormal = new THREE.Vector3();
+    const _mirrorToCam = new THREE.Vector3();
+    const _mirrorWorldQuat = new THREE.Quaternion();
+    function createRealMirror(geo, opts = {}) {
+        if (typeof THREE.Reflector !== 'function') {
+            return new THREE.Mesh(geo, opts.fallbackMat || wardrobeMirrorMat);
+        }
+        const mirror = new THREE.Reflector(geo, {
+            clipBias: 0.003,
+            textureWidth: opts.textureWidth || 384,
+            textureHeight: opts.textureHeight || 576,
+            color: opts.color !== undefined ? opts.color : 0xd0d8e2,
+            multisample: 0
+        });
+        const originalOnBeforeRender = mirror.onBeforeRender;
+        mirror.onBeforeRender = function (renderer, targetScene, cam, geometry, material, group) {
+            if (window._isRenderingMirror) return;
+            this.getWorldPosition(_mirrorWorldPos);
+            // 6m dışındayken veya aynanın arkasındayken ikinci sahne çizimini tamamen atla
+            if (cam.position.distanceToSquared(_mirrorWorldPos) > 36) return;
+            this.getWorldQuaternion(_mirrorWorldQuat);
+            _mirrorNormal.set(0, 0, 1).applyQuaternion(_mirrorWorldQuat);
+            _mirrorToCam.subVectors(cam.position, _mirrorWorldPos);
+            if (_mirrorNormal.dot(_mirrorToCam) <= 0) return;
+
+            window._isRenderingMirror = true;
+            if (typeof window.onBeforeMirrorRender === 'function') {
+                window.onBeforeMirrorRender();
+            }
+            try {
+                originalOnBeforeRender.call(this, renderer, targetScene, cam, geometry, material, group);
+            } finally {
+                if (typeof window.onAfterMirrorRender === 'function') {
+                    window.onAfterMirrorRender();
+                }
+                window._isRenderingMirror = false;
+            }
+        };
+        return mirror;
+    }
+
     function makeLinenTexture(hexCol = '#f2ede2') {
         const S = 128;
         const cCol = document.createElement('canvas'); cCol.width = S; cCol.height = S;
@@ -571,17 +613,17 @@ function buildAtlasRoom() {
         { u0: -1.02, u1: 1.02, v0: 1.28, h: 2.92 }
     ]);
 
-    // Doğu duvarı (X = -2.7): Koridor geçidi için kapı boşluğu
+    // Doğu duvarı (X = -2.7): Koridor geçidi için kapı boşluğu (z: -8.20..-6.40, h: 3.10)
     buildWallWithDoorways(atlasGroup, roomD, roomH, cx + roomW / 2, cz, -Math.PI / 2, wallMat, [
-        { u0: 1.40, u1: 2.80, h: 2.90 }
+        { u0: 1.20, u1: 3.00, h: 3.10 }
     ]);
 
     const sbH = 0.11, sbD = 0.024;
     const sbNorth = new THREE.Mesh(new THREE.BoxGeometry(roomW, sbH, sbD), trimWhiteMat); sbNorth.position.set(cx, sbH / 2, cz - roomD / 2 + sbD / 2); atlasGroup.add(sbNorth);
     const sbSouth = new THREE.Mesh(new THREE.BoxGeometry(roomW, sbH, sbD), trimWhiteMat); sbSouth.position.set(cx, sbH / 2, cz + roomD / 2 - sbD / 2); atlasGroup.add(sbSouth);
     const sbWest = new THREE.Mesh(new THREE.BoxGeometry(sbD, sbH, roomD), trimWhiteMat); sbWest.position.set(cx - roomW / 2 + sbD / 2, sbH / 2, cz); atlasGroup.add(sbWest);
-    const sbEast1 = new THREE.Mesh(new THREE.BoxGeometry(sbD, sbH, 4.56), trimWhiteMat); sbEast1.position.set(cx + roomW / 2 - sbD / 2, sbH / 2, cz - roomD / 2 + 2.28); atlasGroup.add(sbEast1);
-    const sbEast2 = new THREE.Mesh(new THREE.BoxGeometry(sbD, sbH, 0.36), trimWhiteMat); sbEast2.position.set(cx + roomW / 2 - sbD / 2, sbH / 2, cz + roomD / 2 - 0.18); atlasGroup.add(sbEast2);
+    const sbEast1 = new THREE.Mesh(new THREE.BoxGeometry(sbD, sbH, 4.40), trimWhiteMat); sbEast1.position.set(cx + roomW / 2 - sbD / 2, sbH / 2, cz - roomD / 2 + 2.20); atlasGroup.add(sbEast1);
+    const sbEast2 = new THREE.Mesh(new THREE.BoxGeometry(sbD, sbH, 0.20), trimWhiteMat); sbEast2.position.set(cx + roomW / 2 - sbD / 2, sbH / 2, cz + roomD / 2 - 0.10); atlasGroup.add(sbEast2);
 
     [
         { w: roomW, d: 0.07, x: cx, z: cz - roomD / 2 + 0.035 },
@@ -689,16 +731,17 @@ function buildAtlasRoom() {
     );
     bulb.position.set(0, lampCenterY - 0.175, 0); chandelierGroup.add(bulb);
 
-    // Işıklar scene üzerinde tutulur (shader yeniden derlenmesini önler)
     const macrameLight = new THREE.PointLight(0xffe8c8, 1.25, 10);
     macrameLight.position.set(cx, lampCenterY - 0.2, cz);
     scene.add(macrameLight);
-    housePoweredLights.push({ light: macrameLight, baseIntensity: 1.25, emissiveMat: bulb.material, baseEmissive: 0.9 });
+    const macrameEntry = { light: macrameLight, baseIntensity: 1.25, emissiveMat: bulb.material, baseEmissive: 0.9 };
+    housePoweredLights.push(macrameEntry);
+    (roomLights.ATLAS_ROOM = roomLights.ATLAS_ROOM || []).push(macrameEntry);
 
     chandelierGroup.position.set(cx, 0, cz);
     atlasGroup.add(chandelierGroup);
 
-    // Gerçek Dışarıya Bakan Pencere (Poster ve moonLight kaldırıldı!)
+    // Gerçek Dışarıya Bakan Pencere
     const windowGroup = new THREE.Group();
     const winGlassMat = new THREE.MeshStandardMaterial({ color: 0xaaccff, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.14, side: THREE.DoubleSide });
     const winGlass = new THREE.Mesh(new THREE.PlaneGeometry(2.04, 1.64), winGlassMat);
@@ -780,23 +823,24 @@ function buildAtlasRoom() {
     dcGroup.position.set(cx - roomW / 2 + 0.14, 3.12, cz - 2.02); dcGroup.rotation.y = Math.PI / 2;
     atlasGroup.add(dcGroup);
 
-    // Atlas kapı kolu ve menteşeler
+    // Atlas kapı kolu ve menteşeler (1.80m genişlik: -0.90..+0.90, kilit plakası x=+0.675, y=-0.04)
     if (typeof houseDoors !== 'undefined' && houseDoors.ATLAS && houseDoors.ATLAS.doorMesh) {
         const aDoor = houseDoors.ATLAS.doorMesh;
+        const atlasHandleMat = new THREE.MeshStandardMaterial({ color: 0xe6be55, metalness: 0.45, roughness: 0.30 });
         for (let side of [-1, 1]) {
-            const dRose = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12), brassMat);
-            dRose.rotation.x = Math.PI / 2; dRose.position.set(0.52, 0, side * 0.045); dRose.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
+            const dRose = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.022, 14), atlasHandleMat);
+            dRose.rotation.x = Math.PI / 2; dRose.position.set(0.675, -0.04, side * 0.046); dRose.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
             aDoor.add(dRose); objects.push(dRose);
-            const dHandleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 10), brassMat);
-            dHandleShaft.rotation.x = Math.PI / 2; dHandleShaft.position.set(0.52, 0, side * 0.07); dHandleShaft.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
+            const dHandleShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.06, 10), atlasHandleMat);
+            dHandleShaft.rotation.x = Math.PI / 2; dHandleShaft.position.set(0.675, -0.04, side * 0.072); dHandleShaft.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
             aDoor.add(dHandleShaft); objects.push(dHandleShaft);
-            const dHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 12), brassMat);
-            dHandle.rotation.z = Math.PI / 2; dHandle.position.set(0.46, 0, side * 0.09); dHandle.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
+            const dHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.17, 12), atlasHandleMat);
+            dHandle.rotation.z = Math.PI / 2; dHandle.position.set(0.60, -0.04, side * 0.098); dHandle.userData = { type: 'TOGGLE_DOOR', doorId: 'ATLAS' };
             aDoor.add(dHandle); objects.push(dHandle);
         }
-        for (let hy of [-0.9, 0, 0.9]) {
-            const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.1, 8), brassMat);
-            hinge.position.set(-0.68, hy, -0.045); aDoor.add(hinge);
+        for (let hy of [-1.05, 0, 1.05]) {
+            const hinge = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 8), atlasHandleMat);
+            hinge.position.set(-0.895, hy, -0.044); aDoor.add(hinge);
         }
     }
 
@@ -805,7 +849,7 @@ function buildAtlasRoom() {
     const swBtn = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.055, 0.055), trimWhiteMat); swBtn.rotation.z = 0.08; switchGroup.add(swBtn);
     switchGroup.position.set(cx + roomW / 2 - 0.01, 1.32, cz + 1.15); atlasGroup.add(switchGroup);
 
-    // Gardırop
+    // Gardırop (Uzun Boy Aynası — Gerçek Ayna)
     const wardrobeGroup = new THREE.Group();
     const wDepth = 0.85, doorW = 1.05, wLength = doorW * 3, wHeight = 3.3;
     const wPlinth = new THREE.Mesh(new THREE.BoxGeometry(wDepth - 0.04, 0.1, wLength), whiteCarcassMat); wPlinth.position.set(0.02, 0.05, 0); wardrobeGroup.add(wPlinth);
@@ -817,7 +861,12 @@ function buildAtlasRoom() {
         dGroup.position.set(-wDepth / 2 - 0.02, 1.68, zOffset);
         dGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, dH, dW), lacquerMat));
         if (hasMirror) {
-            const mirror = new THREE.Mesh(new THREE.PlaneGeometry(dW - 0.12, dH - 0.16), wardrobeMirrorMat);
+            const mirror = createRealMirror(new THREE.PlaneGeometry(dW - 0.12, dH - 0.16), {
+                textureWidth: 384,
+                textureHeight: 576,
+                color: 0xd0d8e2,
+                fallbackMat: wardrobeMirrorMat
+            });
             mirror.position.set(-0.020, 0, 0); mirror.rotation.y = -Math.PI / 2; dGroup.add(mirror);
         }
         const hZ = handleSide * (dW / 2 - 0.11);
@@ -967,7 +1016,9 @@ function buildAtlasRoom() {
     const warmLampLight = new THREE.PointLight(0xffb055, 0.78, 6.0);
     warmLampLight.position.set(tblX - 0.08, 1.0, tblZ - 0.06);
     scene.add(warmLampLight);
-    housePoweredLights.push({ light: warmLampLight, baseIntensity: 0.78, emissiveMat: lampShadeMat, baseEmissive: 0.48 });
+    const warmLampEntry = { light: warmLampLight, baseIntensity: 0.78, emissiveMat: lampShadeMat, baseEmissive: 0.48 };
+    housePoweredLights.push(warmLampEntry);
+    (roomLights.ATLAS_ROOM = roomLights.ATLAS_ROOM || []).push(warmLampEntry);
 
     const bedBook = createDetailedBook(0.032, 0.18, 0.13, 0); bedBook.position.set(0.11, 0.618, 0.12); bedBook.rotation.y = 0.4; tableGroup.add(bedBook);
     const mugCup = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.08, 12), new THREE.MeshStandardMaterial({ color: 0xdfd8cc, roughness: 0.3 })); mugCup.position.set(0.14, 0.642, -0.08); tableGroup.add(mugCup);
@@ -1076,7 +1127,7 @@ function buildAtlasRoom() {
     const shPlant = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x2e6f40, roughness: 0.65 })); shPlant.position.set(0.45, 0.15, 0); shelfGroup.add(shPlant);
     shelfGroup.position.set(deskX + 0.1, 2.22, cz + roomD / 2 - 0.15); atlasGroup.add(shelfGroup);
 
-    // Şifonyer & Ayna
+    // Şifonyer & Statik Kemerli Ayna
     const dresserGroup = new THREE.Group();
     const dWidth = 1.65, dHeight = 1.15, dDepth = 0.65;
     const dBase = new THREE.Mesh(new THREE.BoxGeometry(dWidth, dHeight - 0.04, dDepth), whiteCarcassMat); dBase.position.y = (dHeight - 0.04) / 2; dresserGroup.add(dBase);
