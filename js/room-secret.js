@@ -1,502 +1,455 @@
-// Güvenli yerel SVG Placeholder oluşturucu (İnternet/CDN kaynaklı çökmeleri önler)
-function getDefaultPlaceholder(name) {
-  const safeName = (name || 'Oyun').replace(/[<>&"]/g, '');
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="280" height="130" viewBox="0 0 280 130">
-    <rect width="280" height="130" fill="#181324"/>
-    <rect x="2" y="2" width="276" height="126" fill="none" stroke="#ffd700" stroke-width="2" stroke-opacity="0.4" rx="8"/>
-    <text x="50%" y="45%" dominant-baseline="middle" text-anchor="middle" fill="#ffd700" font-family="'Courier New', monospace" font-weight="bold" font-size="16">${safeName.substring(0, 20)}</text>
-    <text x="50%" y="70%" dominant-baseline="middle" text-anchor="middle" fill="#887799" font-family="sans-serif" font-size="11">Görsel Yok</text>
-  </svg>`;
-  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
+const ROBOT_POOL = [
+    { key: 'dance', label: 'DANCE' },
+    { key: 'death', label: 'DEATH' },
+    { key: 'jump', label: 'JUMP' },
+    { key: 'no', label: 'NO' },
+    { key: 'yes', label: 'YES' },
+    { key: 'running', label: 'RUNNING' },
+    { key: 'thumbsup', label: 'THUMBS UP' },
+    { key: 'walking', label: 'WALKING' },
+    { key: 'wave', label: 'WAVE' }
+];
 
-function getGameImagePath(g) {
-  if (!g) return getDefaultPlaceholder('Oyun');
-  if (g.img && typeof g.img === 'string' && g.img.trim()) return g.img.trim();
-  if (g.image && typeof g.image === 'string' && g.image.trim()) return g.image.trim();
-  if (g.steamId && !isNaN(g.steamId) && String(g.steamId).trim() !== '') {
-    return `https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/${g.steamId}/header.jpg`;
-  }
-  return getDefaultPlaceholder(g.name);
-}
+window.updateRobotButtons = function() {
+    if (!robotButtonMeshes || robotButtonMeshes.length === 0) return;
+    const shuffled = [...ROBOT_POOL].sort(() => Math.random() - 0.5);
+    const chosen = shuffled.slice(0, 4);
 
-// Oyun süre metinlerini hatasız ayrıştıran fonksiyon
-function getGameDurationRange(str) {
-  if (!str) return { min: 1.0, max: 2.0 };
-  const s = str.toLowerCase().trim();
+    robotButtonMeshes.forEach((mesh, idx) => {
+        const item = chosen[idx];
+        mesh.userData.actionKey = item.key;
+        mesh.userData.actionLabel = item.label;
 
-  if (s.includes('sonsuz')) return { min: 10.0, max: 999.0 };
-  if (s.includes('belirtilmedi')) return { min: 2.0, max: 4.0 };
-  if (s.includes('demo')) return { min: 0.3, max: 1.0 };
+        const ctx = mesh.userData.canvas.getContext('2d');
+        ctx.clearRect(0, 0, 256, 96);
+        ctx.fillStyle = 'rgba(8, 14, 22, 0.94)';
+        ctx.fillRect(0, 0, 256, 96);
+        ctx.strokeStyle = '#00ffff';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(3, 3, 250, 90);
+        ctx.strokeStyle = 'rgba(0, 255, 255, 0.4)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(8, 8, 240, 80);
+        ctx.fillStyle = '#00ffff';
+        ctx.font = 'bold 26px "Courier Prime", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(item.label, 128, 48);
 
-  if (s.includes('30-1') || s.includes('30 - 1') || s.includes('30- 1') || s.includes('30 -1')) {
-    return { min: 0.5, max: 1.0 };
-  }
-
-  if (s.includes('dakika')) {
-    const m = s.match(/\d+/);
-    const mins = m ? parseInt(m[0]) : 30;
-    return { min: 0.1, max: mins / 60 };
-  }
-
-  if (s.includes('1') && s.includes('altı')) return { min: 0.2, max: 0.95 };
-  if (s.includes('2') && s.includes('altı')) return { min: 1.0, max: 2.0 };
-  if (s.includes('2') && s.includes('üstü')) return { min: 2.1, max: 4.0 };
-  if (s.includes('4') && s.includes('üstü')) return { min: 4.1, max: 999.0 };
-  if (s === '1 saat' || s === '1 saat.' || s === '1') return { min: 0.8, max: 1.0 };
-
-  const numbers = s.match(/[\d\.]+/g);
-  if (numbers && numbers.length >= 2) {
-    const n1 = parseFloat(numbers[0]);
-    const n2 = parseFloat(numbers[1]);
-    return { min: Math.min(n1, n2), max: Math.max(n1, n2) };
-  } else if (numbers && numbers.length === 1) {
-    const n = parseFloat(numbers[0]);
-    if (s.includes('üstü') || s.includes('+')) return { min: n, max: n * 2 };
-    if (s.includes('altı') || s.includes('-')) return { min: n * 0.5, max: n };
-    return { min: n * 0.8, max: n };
-  }
-
-  return { min: 1.0, max: 2.0 };
-}
-
-// Buton filtrelerini test eden kontrol fonksiyonu
-function matchTimeFilter(game, filterKey) {
-  if (!filterKey || filterKey === 'all') return true;
-  const timeStr = game.playtime || game.time || '';
-  const range = getGameDurationRange(timeStr);
-
-  switch (filterKey) {
-    case 'lt1': 
-      return range.max <= 1.05;
-    case 'gt1': 
-      return range.max > 1.05 && range.min <= 2.0 && range.max <= 2.2;
-    case 'gt2': 
-      return range.min >= 2.0 && range.max <= 4.5;
-    case 'gt4': 
-      return range.max > 4.5;
-    default: 
-      return true;
-  }
-}
-
-// Chill oyunlarını etiketlere ve tabletten seçilen süre filtresine göre getiren fonksiyon
-function getFilteredChillGames() {
-  let list = (typeof chillGames !== 'undefined') ? chillGames : [];
-  if (window.chillTagsExcluded && window.chillTagsExcluded.size > 0) {
-    list = list.filter(g => {
-      if (!g.tags || g.tags.length === 0) return true;
-      return !g.tags.some(t => window.chillTagsExcluded.has(t));
+        mesh.material.map.needsUpdate = true;
     });
-  }
-  if (tabletActiveTimeFilter && tabletActiveTimeFilter !== 'all') {
-    list = list.filter(g => matchTimeFilter(g, tabletActiveTimeFilter));
-  }
-  return list;
-}
-window.getFilteredChillGames = getFilteredChillGames;
+};
 
-function renderTagGrid() {
-  const grid = document.getElementById('tagGrid');
-  if (!grid) return;
-  const allTags = new Set();
-  chillGames.forEach(g => { if (g.tags) g.tags.forEach(t => allTags.add(t)); });
-  grid.innerHTML = '';
-  allTags.forEach(tag => {
-    const excluded = window.chillTagsExcluded && window.chillTagsExcluded.has(tag);
-    const count = chillGames.filter(g => g.tags && g.tags.includes(tag)).length;
-    const btn = document.createElement('button');
-    btn.style.cssText = `padding:14px 22px;border-radius:30px;font-size:1rem;font-family:'Roboto',sans-serif;font-weight:bold;cursor:pointer;border:3px solid ${excluded?'#ff0055':'#ff66b2'};background:${excluded?'rgba(80,0,30,0.8)':'rgba(255,102,178,0.15)'};color:${excluded?'#ff4488':'#ffbbdd'};position:relative;transition:0.2s;min-width:110px;overflow:hidden;`;
-    btn.innerHTML = `<span style="display:block;">${tag}</span><small style="font-size:0.7rem;opacity:0.7;">${count} oyun</small>${excluded?`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(80,0,30,0.65);font-size:2rem;color:#ff2255;pointer-events:none;">✕</div>`:''}`;
-    btn.onclick = () => {
-      if (!window.chillTagsExcluded) window.chillTagsExcluded = new Set();
-      if (window.chillTagsExcluded.has(tag)) window.chillTagsExcluded.delete(tag);
-      else window.chillTagsExcluded.add(tag);
-      renderTagGrid();
+window.playRobotAction = function(actionKey) {
+    if (robotMixer && robotActions) {
+        let act = robotActions[actionKey.toLowerCase()];
+        if (!act) {
+            const found = Object.keys(robotActions).find(k => k.includes(actionKey.toLowerCase()));
+            if (found) act = robotActions[found];
+        }
+        if (act) {
+            if (currentRobotAction && currentRobotAction !== act) {
+                currentRobotAction.fadeOut(0.2);
+            }
+            const oneShots = ['death', 'jump', 'no', 'yes', 'thumbsup', 'wave'];
+            if (oneShots.includes(actionKey.toLowerCase())) {
+                act.reset().setLoop(THREE.LoopOnce, 1);
+                act.clampWhenFinished = true;
+            } else {
+                act.reset().setLoop(THREE.LoopRepeat);
+            }
+            act.fadeIn(0.2).play();
+            currentRobotAction = act;
+        }
+    }
+    window.updateRobotButtons();
+};
+
+function buildSecretRoom() {
+    const wallTex = createRetroWallTexture('#223344'); const floorTex = createFloorTexture('#4a2a18', '#381d0f'); const ceilTex = createCeilingTexture();
+    const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 0.03, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, bumpMap: floorTex, bumpScale: 0.02, roughness: 0.3 });
+
+    // Oda koridorun batısında (-8.7, 0, 0) konumunda, koridora dönük (+90 derece)
+    const secretGroup = new THREE.Group();
+    secretGroup.position.set(-8.7, 0, 0);
+    secretGroup.rotation.y = Math.PI / 2;
+    scene.add(secretGroup);
+    roomGroups.SECRET_ROOM = secretGroup;
+
+    const cx = 0, cz = 0;
+
+   secretRoomLight = new THREE.PointLight(0xffeedd, 1.25, 13);
+secretRoomLight.position.set(-8.7, 4.0, 0);
+scene.add(secretRoomLight);
+housePoweredLights.push({ light: secretRoomLight, baseIntensity: 1.25 });
+
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), floorMat);
+    floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); secretGroup.add(floor); wallOccluders.push(floor);
+
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9 }));
+    ceil.rotation.x = Math.PI / 2; ceil.position.set(cx, 4.5, cz); secretGroup.add(ceil); wallOccluders.push(ceil);
+
+    const wGeo = new THREE.PlaneGeometry(12, 4.5);
+    const w1 = new THREE.Mesh(wGeo, wallMat); w1.position.set(cx, 2.25, cz - 6); secretGroup.add(w1); wallOccluders.push(w1);
+
+    // Kapı boşluğu açılmış duvar (koridor tarafı)
+    buildWallWithDoorways(secretGroup, 12, 4.5, cx, cz + 6, Math.PI, wallMat, [
+        { u0: -1.0, u1: 1.0, h: 3.2 }
+    ]);
+
+    const w3 = new THREE.Mesh(wGeo, wallMat); w3.position.set(cx - 6, 2.25, cz); w3.rotation.y = Math.PI / 2; secretGroup.add(w3); wallOccluders.push(w3);
+    const w4 = new THREE.Mesh(wGeo, wallMat); w4.position.set(cx + 6, 2.25, cz); w4.rotation.y = -Math.PI / 2; secretGroup.add(w4); wallOccluders.push(w4);
+    addTrims(secretGroup, cx, cz, 'south');
+
+    const woodFrameTex = createWoodTexture('#2a1508', '10,5,0');
+
+    const textureLoader = new THREE.TextureLoader();
+    const tabloMat2 = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5 });
+    textureLoader.load('code/tablo2.png', function(tex) { tabloMat2.map = tex; tabloMat2.needsUpdate = true; });
+    const tablo2Mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.8), tabloMat2); tablo2Mesh.position.set(cx, 2.35, cz - 5.9); secretGroup.add(tablo2Mesh);
+    const tFrame2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 4.0, 0.05), new THREE.MeshStandardMaterial({ map: woodFrameTex, roughness: 0.5 })); tFrame2.position.set(cx, 2.35, cz - 5.95); secretGroup.add(tFrame2);
+
+    const tabloMat3 = new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.5 });
+    textureLoader.load('code/tablo3.png', function(tex) { tabloMat3.map = tex; tabloMat3.needsUpdate = true; });
+    const tablo3Mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.2), tabloMat3); tablo3Mesh.position.set(cx - 3, 2.5, cz + 5.9); tablo3Mesh.rotation.y = Math.PI; secretGroup.add(tablo3Mesh);
+    const tFrame3 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 1.4, 0.05), new THREE.MeshStandardMaterial({ map: woodFrameTex, roughness: 0.5 })); tFrame3.position.set(cx - 3, 2.5, cz + 5.95); tFrame3.rotation.y = Math.PI; secretGroup.add(tFrame3);
+
+    // Çark Masası ve Göz
+    const tableGroup = new THREE.Group(); tableGroup.position.set(cx, 0, cz); secretGroup.add(tableGroup);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 0.9, 32), new THREE.MeshStandardMaterial({ map: woodFrameTex, roughness: 0.6 })); leg.position.y = 0.45; tableGroup.add(leg);
+    const legBase = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 0.1, 64), new THREE.MeshStandardMaterial({ color: 0x111, metalness: 0.8, roughness: 0.3 })); legBase.position.y = 0.05; tableGroup.add(legBase);
+    const wheelTex = createRouletteTexture(allGames, false);
+    const wheelMats = [new THREE.MeshStandardMaterial({ color: 0xb8860b, metalness: 0.9, roughness: 0.2 }), new THREE.MeshStandardMaterial({ map: wheelTex, roughness: 0.95, metalness: 0.0 }), new THREE.MeshStandardMaterial({ color: 0x222, roughness: 0.8 })];
+  wheelMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 64), wheelMats); wheelMesh.position.y = 1.0; wheelMesh.userData = { type: 'WHEEL_HORROR' }; tableGroup.add(wheelMesh); objects.push(wheelMesh);
+   const socket = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.05, 32, 64),
+        new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.9, roughness: 0.1 })
+    );
+    socket.rotation.x = Math.PI / 2;
+    socket.position.y = 1.1;
+    tableGroup.add(socket);
+
+    // Göz yokken görünen boş koyu yuva
+    window.horrorSocketHole = new THREE.Mesh(
+        new THREE.CircleGeometry(0.54, 48),
+        new THREE.MeshStandardMaterial({ color: 0x160406, roughness: 0.85, metalness: 0.05 })
+    );
+    window.horrorSocketHole.rotation.x = -Math.PI / 2;
+    window.horrorSocketHole.position.y = 1.102;
+    tableGroup.add(window.horrorSocketHole);
+
+    // Gözü yerleştirmek için etkileşim kutusu
+    window.horrorEyeSocketHitbox = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.65, 0.55, 24),
+        new THREE.MeshBasicMaterial({ visible: false })
+    );
+    window.horrorEyeSocketHitbox.position.y = 1.32;
+    window.horrorEyeSocketHitbox.userData = { type: 'HORROR_EYE_SOCKET' };
+    tableGroup.add(window.horrorEyeSocketHitbox);
+    objects.push(window.horrorEyeSocketHitbox);
+
+    eyeGroup = new THREE.Group();
+    eyeGroup.position.set(0, 1.1, 0);
+    eyeGroup.visible = false; // Canlı Odadan göz getirilip yerleştirilene kadar gizli
+    tableGroup.add(eyeGroup);
+eyeBallGroup = new THREE.Group();
+    eyeGroup.add(eyeBallGroup);
+
+    // 1. Gerçekçi kanlı ve kabartmalı sklera küresi
+    const eyeTex = createEyeTexture();
+    const eyeBumpTex = createEyeBumpTexture();
+    eyeScleraMat = new THREE.MeshPhysicalMaterial({
+        map: eyeTex,
+        bumpMap: eyeBumpTex,
+        bumpScale: 0.004,
+        roughness: 0.14,
+        metalness: 0.0,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.06,
+        side: THREE.DoubleSide
+    });
+    const sclera = new THREE.Mesh(
+        new THREE.SphereGeometry(0.47, 64, 48, 0, Math.PI * 2, 0.35, Math.PI - 0.35),
+        eyeScleraMat
+    );
+    sclera.rotation.x = Math.PI / 2;
+    eyeBallGroup.add(sclera);
+
+    const innerBack = new THREE.Mesh(
+        new THREE.CircleGeometry(0.166, 32),
+        new THREE.MeshBasicMaterial({ color: 0x050101 })
+    );
+    innerBack.position.z = 0.422;
+    eyeBallGroup.add(innerBack);
+
+    // 2. Hafif konik 3D lifli iris
+    const irisGeo = new THREE.RingGeometry(0.015, 0.165, 64, 6);
+    const irisPos = irisGeo.attributes.position;
+    for (let i = 0; i < irisPos.count; i++) {
+        const r = Math.hypot(irisPos.getX(i), irisPos.getY(i));
+        const t = Math.max(0, Math.min(1, (0.165 - r) / (0.165 - 0.015)));
+        irisPos.setZ(i, 0.430 + t * 0.008);
+    }
+    irisGeo.computeVertexNormals();
+    const irisMesh = new THREE.Mesh(
+        irisGeo,
+        new THREE.MeshStandardMaterial({
+            map: createIrisTexture(),
+            bumpMap: createIrisBumpTexture(),
+            bumpScale: 0.012,
+            roughness: 0.55,
+            metalness: 0.05
+        })
+    );
+    eyeBallGroup.add(irisMesh);
+
+    // 3. Büyüyüp küçülebilen göz bebeği
+    eyePupilMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(0.068, 48),
+        new THREE.MeshBasicMaterial({
+            map: createPupilTexture(),
+            transparent: true,
+            depthWrite: false
+        })
+    );
+    eyePupilMesh.position.z = 0.439;
+    eyeBallGroup.add(eyePupilMesh);
+
+    // 4. Doğal oranlı şeffaf ıslak kornea kubbesi
+    const corneaMesh = new THREE.Mesh(
+        new THREE.SphereGeometry(0.3026, 48, 24, 0, Math.PI * 2, 0, 0.5618),
+        new THREE.MeshPhysicalMaterial({
+            color: 0xffffff,
+            transparent: true,
+            opacity: 0.18,
+            roughness: 0.02,
+            metalness: 0.02,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.01,
+            reflectivity: 1.0,
+            depthWrite: false
+        })
+    );
+    corneaMesh.rotation.x = Math.PI / 2;
+    corneaMesh.position.z = 0.1854;
+    eyeBallGroup.add(corneaMesh);
+
+    // 5. Kıyafetsiz, sadece kırpma anında göz yüzeyinden inip kalkan shader göz kapağı
+    eyeBlinkUniforms = {
+        uBlink: { value: 0.0 },
+        uLightScale: { value: 1.0 },
+        uSeizure: { value: 0.0 }
     };
-    grid.appendChild(btn);
-  });
-}
+    const blinkMat = new THREE.ShaderMaterial({
+        uniforms: eyeBlinkUniforms,
+        transparent: true,
+        depthWrite: true,
+        vertexShader: `
+            varying vec3 vLocalPos;
+            varying vec3 vWorldPos;
+            varying vec3 vWorldNormal;
+            void main() {
+                vLocalPos = position;
+                vec4 wp = modelMatrix * vec4(position, 1.0);
+                vWorldPos = wp.xyz;
+                vWorldNormal = normalize(mat3(modelMatrix) * normal);
+                gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+        `,
+        fragmentShader: `
+            varying vec3 vLocalPos;
+            varying vec3 vWorldPos;
+            varying vec3 vWorldNormal;
+            uniform float uBlink;
+            uniform float uLightScale;
+            uniform float uSeizure;
+            void main() {
+                if (uBlink <= 0.005) discard;
+                vec3 p = normalize(vLocalPos);
+                if (p.z < -0.18) discard;
 
-window.openTagsUI = function() {
-  document.exitPointerLock();
-  if (activeModal) document.getElementById(activeModal).style.display = 'none';
-  activeModal = 'tagsUI';
-  document.getElementById('tagsUI').style.display = 'flex';
-  renderTagGrid();
-};
+                float xCurve = p.x * p.x * 0.16;
+                float upperEdge = mix(0.92, -0.07, uBlink) - xCurve * (1.0 - uBlink * 0.55);
+                float lowerEdge = mix(-0.92, -0.03, uBlink) + xCurve * (1.0 - uBlink * 0.55);
 
-window.closeTagsUI = function() {
-  document.getElementById('tagsUI').style.display = 'none';
-  activeModal = null;
-  if (isTabletOpen) renderTabletUI();
-};
+                float dUp = p.y - upperEdge;
+                float dLow = lowerEdge - p.y;
+                if (dUp < 0.0 && dLow < 0.0) discard;
 
-// Filtreleri hem menü ayarlarına hem de tabletten seçilen süre filtresine göre anında uygular (Kasma yapmaz)
-window.applyFilters = function() {
-  function getRadioValue(name) {
-    const els = document.getElementsByName(name);
-    for (let r of els) if (r.checked) return r.value;
-    return 'all';
-  }
-  const anomOpt = getRadioValue('opt_anomaly');
-  const japOpt = getRadioValue('opt_japan');
-  const demOpt = getRadioValue('opt_demo');
-  const favOpt = getRadioValue('opt_fav');
-  const selectedTimes = Array.from(document.querySelectorAll('input[name="opt_time"]:checked')).map(cb => cb.value);
+                float dEdge = max(dUp, dLow);
+                float lashLine = 1.0 - smoothstep(0.0, 0.055, dEdge);
+                float crease = smoothstep(0.18, 0.34, dEdge) * (1.0 - smoothstep(0.34, 0.52, dEdge));
 
-  let filtered = allGames.filter(g => {
-    let range = getGameDurationRange(g.playtime);
-    let isAnom = g.type.includes('anomali'), isJap = g.type.includes('japon'), isDem = g.type.includes('demo');
-    if (favOpt === 'only' && !favoriteGames.includes(g.name)) return false;
-    if (anomOpt === 'exclude' && isAnom) return false;
-    if (japOpt === 'exclude' && isJap) return false;
-    if (demOpt === 'exclude' && isDem) return false;
-    if (selectedTimes.length > 0) {
-      let match = false;
-      if (selectedTimes.includes('short') && range.max <= 1.05) match = true;
-      if (selectedTimes.includes('medium') && range.max > 1.05 && range.max <= 2.2) match = true;
-      if (selectedTimes.includes('long') && range.max > 2.2) match = true;
-      if (!match) return false;
-    }
-    // Tabletten seçili süre filtresini çark havuzuna bağla
-    if (tabletActiveTimeFilter && tabletActiveTimeFilter !== 'all') {
-      if (!matchTimeFilter(g, tabletActiveTimeFilter)) return false;
-    }
-    return true;
-  });
+                vec3 skinCol = mix(vec3(0.38, 0.16, 0.15), vec3(0.24, 0.08, 0.08), crease * 0.6);
+                skinCol = mix(skinCol, vec3(0.06, 0.02, 0.02), lashLine * 0.85);
+                skinCol += vec3(0.08, 0.01, 0.01) * uSeizure;
 
-  const activeOnlyFilters = [];
-  if (anomOpt === 'only') activeOnlyFilters.push('anomaly');
-  if (japOpt === 'only') activeOnlyFilters.push('japan');
-  if (demOpt === 'only') activeOnlyFilters.push('demo');
-  if (activeOnlyFilters.length > 0) {
-    filtered = filtered.filter(g => {
-      let isAnom = g.type.includes('anomali'), isJap = g.type.includes('japon'), isDem = g.type.includes('demo');
-      let match = false;
-      if (activeOnlyFilters.includes('anomaly') && isAnom) match = true;
-      if (activeOnlyFilters.includes('japan') && isJap) match = true;
-      if (activeOnlyFilters.includes('demo') && isDem) match = true;
-      return match;
+                vec3 N = normalize(vWorldNormal);
+                vec3 L = normalize(vec3(-8.7, 4.0, 0.0) - vWorldPos);
+                vec3 V = normalize(cameraPosition - vWorldPos);
+                vec3 H = normalize(L + V);
+
+                float diff = max(dot(N, L), 0.0);
+                float spec = pow(max(dot(N, H), 0.0), 28.0) * 0.25;
+                vec3 lit = skinCol * (0.28 + 0.85 * diff * uLightScale) + vec3(1.0, 0.85, 0.75) * spec * uLightScale;
+
+                gl_FragColor = vec4(lit, 1.0);
+            }
+        `
     });
-  }
+    const blinkShell = new THREE.Mesh(new THREE.SphereGeometry(0.491, 48, 32), blinkMat);
+    eyeBallGroup.add(blinkShell);
 
-  gameList = filtered;
-};
+    const jumbotronMats = [new THREE.MeshBasicMaterial({ map: imageScreenTex }), new THREE.MeshBasicMaterial({ map: imageScreenTex }), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.8, roughness: 0.4 }), new THREE.MeshBasicMaterial({ map: textScreenTex }), new THREE.MeshBasicMaterial({ map: textScreenTex })];
+    const jumbotron = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 1.5), jumbotronMats); jumbotron.position.set(cx, 3.2, cz); secretGroup.add(jumbotron);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.3, 32), new THREE.MeshStandardMaterial({ color: 0x111, metalness: 0.9, roughness: 0.2 })); pole.position.set(cx, 3.85, cz); secretGroup.add(pole);
 
-function startNarrative(){document.getElementById('narrative-screen').style.display='block';showDialogue('start');}
-function showDialogue(nodeKey){document.removeEventListener('click',advanceDialogue);currentNextNode=null;const node=dialogueTree[nodeKey];const npcImg=document.getElementById('npc-character');if(nodeKey==='alone'||nodeKey==='stream_yes'||nodeKey==='enter')npcImg.src='code/mutluadam.png';else if(nodeKey==='not_alone'||nodeKey==='stream_no')npcImg.src='code/uzgunadam.png';else npcImg.src='code/adam.png';document.getElementById('npcText').innerHTML=node.text||"";const opts=document.getElementById('playerOptions');opts.innerHTML='';const hint=document.getElementById('click-hint');hint.style.display='none';if(node.choices&&node.choices.length>0){node.choices.forEach(choice=>{const btn=document.createElement('button');btn.className='option-btn';btn.innerText=choice.label;btn.onclick=(e)=>{e.stopPropagation();showDialogue(choice.next);};opts.appendChild(btn);});}else if(node.next){hint.style.display='block';currentNextNode=node.next;setTimeout(()=>{document.addEventListener('click',advanceDialogue,{once:true});},100);}else if(node.action){node.action();}}
-function advanceDialogue(){if(currentNextNode){showDialogue(currentNextNode);}}
+    // Zar Masası
+    const dtGroup = new THREE.Group(); dtGroup.position.set(cx + 4.5, 0, cz + 4.5); secretGroup.add(dtGroup);
+    const lGeo = new THREE.CylinderGeometry(0.1, 0.05, 0.8, 32); const lMat = new THREE.MeshStandardMaterial({ map: woodFrameTex, roughness: 0.7 });
+    for (let i of [-0.6, 0.6]) { for (let j of [-0.6, 0.6]) { const l = new THREE.Mesh(lGeo, lMat); l.position.set(i, 0.4, j); dtGroup.add(l); } }
+    const feltTex = createFeltTexture('#0a4a1a');
+    const trayBase = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.1, 1.4), new THREE.MeshStandardMaterial({ map: feltTex, roughness: 0.9 })); trayBase.position.y = 0.85; dtGroup.add(trayBase);
+    const bGeoX = new THREE.BoxGeometry(1.6, 0.2, 0.1); const bGeoZ = new THREE.BoxGeometry(0.1, 0.2, 1.4); const bMat = new THREE.MeshStandardMaterial({ map: woodFrameTex, roughness: 0.7 });
+    const b1 = new THREE.Mesh(bGeoX, bMat); b1.position.set(0, 0.95, 0.75); dtGroup.add(b1);
+    const b2 = new THREE.Mesh(bGeoX, bMat); b2.position.set(0, 0.95, -0.75); dtGroup.add(b2);
+    const b3 = new THREE.Mesh(bGeoZ, bMat); b3.position.set(0.75, 0.95, 0); dtGroup.add(b3);
+    const b4 = new THREE.Mesh(bGeoZ, bMat); b4.position.set(-0.75, 0.95, 0); dtGroup.add(b4);
+    diceCtx1 = document.createElement('canvas').getContext('2d'); diceCtx1.canvas.width = 256; diceCtx1.canvas.height = 256;
+    diceCtx2 = document.createElement('canvas').getContext('2d'); diceCtx2.canvas.width = 256; diceCtx2.canvas.height = 256;
+    let diceTex1 = new THREE.CanvasTexture(diceCtx1.canvas); let diceTex2 = new THREE.CanvasTexture(diceCtx2.canvas);
+    drawDiceCanvas(diceCtx1, 6); drawDiceCanvas(diceCtx2, 6);
+    dice1Mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshStandardMaterial({ map: diceTex1, roughness: 0.3, metalness: 0.1 }));
+    dice1Mesh.position.set(cx + 4.15, 1.05, cz + 4.5); dice1Mesh.rotation.set(0, Math.PI / 4, 0); dice1Mesh.userData = { type: 'ROLL_3D_DICE' }; secretGroup.add(dice1Mesh); objects.push(dice1Mesh);
+    dice2Mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshStandardMaterial({ map: diceTex2, roughness: 0.3, metalness: 0.1 }));
+    dice2Mesh.position.set(cx + 4.85, 1.05, cz + 4.4); dice2Mesh.rotation.set(0, Math.PI / 6, 0); dice2Mesh.userData = { type: 'ROLL_3D_DICE' }; secretGroup.add(dice2Mesh); objects.push(dice2Mesh);
 
-window.openModal=function(id){
-  document.exitPointerLock();
-  if(activeModal)document.getElementById(activeModal).style.display='none';
-  activeModal=id;
-  document.getElementById(id).style.display='flex';
-};
-
-window.closeModal=function(id){
-  document.getElementById(id).style.display='none';
-  activeModal=null;
-};
-
-window.onCloseFilterModal = function() {
-  applyFilters();
-  closeModal('filtersUI');
-  if(isTabletOpen) renderTabletUI();
-};
-
-function showList(title,dataArray){
-  document.getElementById('listTitle').innerText=title;
-  const grid=document.getElementById('listGrid');
-  grid.innerHTML='';
-  dataArray.forEach(g=>{
-    let heartHtml=favoriteGames.includes(g.name)?'<img class="heart-overlay" src="code/kalp.png" onerror="this.style.display=\'none\'">':'';
-    let flagHtml=g.overlayIcon?`<img src="${g.overlayIcon}" class="overlay-icon" onerror="this.style.display=\'none\'">`:'';
-    grid.innerHTML+=`<div class="game-item">${flagHtml}${heartHtml}<img src="${getGameImagePath(g)}" class="game-thumb" onerror="this.onerror=null;this.src=getDefaultPlaceholder('${(g.name||'').replace(/'/g, "\\'")}')"><div class="game-name">${g.name}</div></div>`;
-  });
-  openModal('listUI');
-}
-
-function showScreenMessage(text){
-  const msg=document.getElementById('screenMessage');
-  msg.innerText=text;
-  msg.style.opacity=1;
-  setTimeout(()=>{msg.style.opacity=0;},3000);
-}
-
-function initBlackjack(){document.getElementById('bjMessage').style.display='none';document.getElementById('bjRestart').style.display='none';document.getElementById('bjHit').disabled=false;document.getElementById('bjStand').disabled=false;deck=[];const suits=['♥','♦','♣','♠'];const values=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];for(let s of suits){for(let v of values){let weight=parseInt(v);if(v==='J'||v==='Q'||v==='K')weight=10;if(v==='A')weight=11;deck.push({v:v,s:s,w:weight,color:(s==='♥'||s==='♦')?'red':'black'});}}deck.sort(()=>Math.random()-0.5);playerHand=[deck.pop(),deck.pop()];dealerHand=[deck.pop(),deck.pop()];bjGameOver=false;renderBlackjack();}
-function calcScore(hand){let score=0,aces=0;hand.forEach(c=>{score+=c.w;if(c.v==='A')aces++;});while(score>21&&aces>0){score-=10;aces--;}return score;}
-function renderBlackjack(){const pDiv=document.getElementById('playerHand');pDiv.innerHTML='';playerHand.forEach(c=>pDiv.innerHTML+=`<div class="bj-card ${c.color}">${c.v}${c.s}</div>`);document.getElementById('playerScore').innerText=`Puan: ${calcScore(playerHand)}`;const dDiv=document.getElementById('dealerHand');dDiv.innerHTML='';if(bjGameOver){dealerHand.forEach(c=>dDiv.innerHTML+=`<div class="bj-card ${c.color}">${c.v}${c.s}</div>`);document.getElementById('dealerScore').innerText=`Puan: ${calcScore(dealerHand)}`;}else{dDiv.innerHTML=`<div class="bj-card ${dealerHand[0].color}">${dealerHand[0].v}${dealerHand[0].s}</div><div class="bj-card" style="background:#555;">?</div>`;document.getElementById('dealerScore').innerText=`Puan: ?`;}}
-window.bjHit=function(){if(bjGameOver)return;playerHand.push(deck.pop());renderBlackjack();if(calcScore(playerHand)>21)endBlackjack("Bust! Kaybettin.");};
-window.bjStand=function(){if(bjGameOver)return;while(calcScore(dealerHand)<17)dealerHand.push(deck.pop());let p=calcScore(playerHand),d=calcScore(dealerHand);if(d>21||p>d)endBlackjack("KAZANDIN!");else if(p===d)endBlackjack("Berabere.");else endBlackjack("Kasa Kazandı.");};
-function endBlackjack(msg){bjGameOver=true;renderBlackjack();document.getElementById('bjHit').disabled=true;document.getElementById('bjStand').disabled=true;document.getElementById('bjRestart').style.display='inline-block';const mDiv=document.getElementById('bjMessage');mDiv.innerText=msg;mDiv.style.display='block';if(msg==="KAZANDIN!"){hasWonBlackjack=true;mDiv.innerHTML+="<br><span style='font-size:18px;color:#FFD700;'>Zar Masası Kilidi Açıldı!</span>";}}
-
-window.openPickerUI = function() {
-    document.exitPointerLock();
-    if(activeModal) document.getElementById(activeModal).style.display='none';
-    activeModal = 'pickerUI';
-    document.getElementById('pickerUI').style.display = 'flex';
-    renderPickerUI();
-};
-
-window.closePickerUI = function() {
-    document.getElementById('pickerUI').style.display = 'none';
-    activeModal = null;
-};
-
-function renderPickerUI() {
-    const horrorGrid = document.getElementById('pickerHorrorGrid');
-    const chillGrid = document.getElementById('pickerChillGrid');
-    if (!horrorGrid || !chillGrid) return;
-
-    const horrorBadge = document.getElementById('pickerHorrorBadge');
-    const chillBadge = document.getElementById('pickerChillBadge');
-
-    horrorGrid.innerHTML = '';
-    (typeof gameList !== 'undefined' ? gameList : []).forEach(g => {
-        if (!g || g.type === 'error') return;
-        const isSelected = window.forcedHorrorGame && window.forcedHorrorGame.name === g.name;
-        const card = document.createElement('div');
-        card.style.cssText = `position:relative;width:160px;cursor:pointer;border:3px solid ${isSelected ? '#ff2222' : '#330000'};border-radius:8px;overflow:hidden;transition:0.2s;background:#0a0000;flex-shrink:0;`;
-        card.innerHTML = `
-            <img src="${getGameImagePath(g)}" style="width:100%;height:75px;object-fit:cover;display:block;" onerror="this.onerror=null;this.src=getDefaultPlaceholder('${(g.name||'').replace(/'/g, "\\'")}')">
-            <div style="padding:6px 8px;font-size:0.72rem;font-family:'Roboto',sans-serif;font-weight:bold;color:${isSelected ? '#ff4444' : '#ccaaaa'};text-transform:uppercase;line-height:1.2;">${g.name}</div>
-            ${isSelected ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(180,0,0,0.45);font-size:3rem;color:#ff2222;pointer-events:none;">✓</div>` : ''}
-        `;
-        card.onmouseenter = () => { card.style.transform = 'scale(1.05)'; card.style.borderColor = '#ff4444'; };
-        card.onmouseleave = () => { card.style.transform = ''; card.style.borderColor = isSelected ? '#ff2222' : '#330000'; };
-        card.onclick = () => {
-            window.forcedHorrorGame = isSelected ? null : g;
-            if (horrorBadge) horrorBadge.textContent = window.forcedHorrorGame ? `✓ ${window.forcedHorrorGame.name}` : 'Seçilmedi';
-            renderPickerUI();
-        };
-        horrorGrid.appendChild(card);
+    // Deri Kanepe
+    loadModelNormalized(KH_URL + '/SheenWoodLeatherSofa/glTF-Binary/SheenWoodLeatherSofa.glb', 5.10, (sofa) => {
+        sofa.position.set(cx, 0, cz - 4.4);
+        sofa.rotation.y = 0;
+        secretGroup.add(sofa);
     });
 
-    chillGrid.innerHTML = '';
-    const chillList = window.getFilteredChillGames();
-    chillList.forEach(g => {
-        if (!g) return;
-        const isSelected = window.forcedChillGame && window.forcedChillGame.name === g.name;
-        const card = document.createElement('div');
-        card.style.cssText = `position:relative;width:160px;cursor:pointer;border:3px solid ${isSelected ? '#ff66b2' : '#1a0029'};border-radius:8px;overflow:hidden;transition:0.2s;background:#0a0015;flex-shrink:0;`;
-        card.innerHTML = `
-            <img src="${getGameImagePath(g)}" style="width:100%;height:75px;object-fit:cover;display:block;" onerror="this.onerror=null;this.src=getDefaultPlaceholder('${(g.name||'').replace(/'/g, "\\'")}')">
-            <div style="padding:6px 8px;font-size:0.72rem;font-family:'Roboto',sans-serif;font-weight:bold;color:${isSelected ? '#ff88cc' : '#cc99bb'};text-transform:uppercase;line-height:1.2;">${g.name}</div>
-            ${isSelected ? `<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(150,0,80,0.45);font-size:3rem;color:#ff66b2;pointer-events:none;">✓</div>` : ''}
-        `;
-        card.onmouseenter = () => { card.style.transform = 'scale(1.05)'; card.style.borderColor = '#ff66b2'; };
-        card.onmouseleave = () => { card.style.transform = ''; card.style.borderColor = isSelected ? '#ff66b2' : '#1a0029'; };
-        card.onclick = () => {
-            window.forcedChillGame = isSelected ? null : g;
-            if (chillBadge) chillBadge.textContent = window.forcedChillGame ? `✓ ${window.forcedChillGame.name}` : 'Seçilmedi';
-            renderPickerUI();
-        };
-        chillGrid.appendChild(card);
+    // Robot Expressive & Masa
+    const rbtTableGroup = new THREE.Group();
+    const rbtX = cx - 4.5, rbtZ = cz - 4.0;
+    rbtTableGroup.position.set(rbtX, 0, rbtZ);
+    secretGroup.add(rbtTableGroup);
+
+    const blkMat = new THREE.MeshStandardMaterial({ color: 0x111111, metalness: 0.8, roughness: 0.2 });
+    const blkTopMat = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.3 });
+    const rbtLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.8, 16), blkMat);
+    rbtLeg.position.y = 0.4;
+    rbtTableGroup.add(rbtLeg);
+    const rbtBase = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 32), blkMat);
+    rbtBase.position.y = 0.02;
+    rbtTableGroup.add(rbtBase);
+    const rbtTop = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.05, 32), blkTopMat);
+    rbtTop.position.y = 0.8;
+    rbtTableGroup.add(rbtTop);
+
+    loadModelNormalized(TJ_URL + '/RobotExpressive/RobotExpressive.glb', 0.65, (rGroup, gltf) => {
+        rGroup.position.set(rbtX, 0.825, rbtZ);
+        rGroup.rotation.y = Math.PI / 4;
+        secretGroup.add(rGroup);
+
+        robotMixer = new THREE.AnimationMixer(gltf.scene);
+      roomMixers.push({ mixer: robotMixer, room: 'SECRET_ROOM' });
+
+        robotActions = {};
+        if (gltf.animations) {
+            gltf.animations.forEach(clip => {
+                robotActions[clip.name.toLowerCase()] = robotMixer.clipAction(clip);
+            });
+            const def = robotActions['idle'] || robotActions['dance'] || Object.values(robotActions)[0];
+            if (def) { def.play(); currentRobotAction = def; }
+        }
     });
 
-    if (horrorBadge) horrorBadge.textContent = window.forcedHorrorGame ? `✓ ${window.forcedHorrorGame.name}` : 'Seçilmedi';
-    if (chillBadge) chillBadge.textContent = window.forcedChillGame ? `✓ ${window.forcedChillGame.name}` : 'Seçilmedi';
-}
+    robotButtonsGroup = new THREE.Group();
+    robotButtonsGroup.position.set(rbtX, 1.75, rbtZ);
+    secretGroup.add(robotButtonsGroup);
 
-/* ============================================================
-   TABLET KONTROLLERİ VE DETAY MODALI
-   ============================================================ */
-window.updateInventoryUI = function() {
-  const slot1 = document.getElementById('invSlot1');
-  const item1 = document.getElementById('slotItem1');
-  if (hasTablet) {
-    slot1.classList.add('has-item');
-    item1.innerHTML = `<svg class="slot-tablet-icon" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>`;
-  } else {
-    slot1.classList.remove('has-item');
-    item1.innerHTML = '';
-  }
+    const btnCoords = [
+        [-0.34, 0.15, 0],
+        [ 0.34, 0.15, 0],
+        [-0.34, -0.15, 0],
+        [ 0.34, -0.15, 0]
+    ];
+    robotButtonMeshes = [];
+    btnCoords.forEach(pos => {
+        const cv = document.createElement('canvas');
+        cv.width = 256; cv.height = 96;
+        const tex = new THREE.CanvasTexture(cv);
+        const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide });
+        const bMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.22), mat);
+        bMesh.position.set(pos[0], pos[1], pos[2]);
+        bMesh.userData = { type: 'ROBOT_ACTION_BTN', canvas: cv, actionKey: '', actionLabel: '' };
+        robotButtonsGroup.add(bMesh);
+        objects.push(bMesh);
+        robotButtonMeshes.push(bMesh);
+    });
+    window.updateRobotButtons();
 
-  const slot2 = document.getElementById('invSlot2');
-  const item2 = document.getElementById('slotItem2');
-  if (slot2 && item2) {
-    if (hasFlashlight) {
-      slot2.classList.add('has-item');
-      slot2.classList.toggle('active-item', !!isFlashlightOn);
-      const col = isFlashlightOn ? '#ffd740' : '#b0b8c8';
-      item2.innerHTML = `<svg style="width:36px;height:36px;filter:drop-shadow(0 0 6px ${isFlashlightOn ? 'rgba(255,215,64,0.85)' : 'rgba(176,184,200,0.35)'});" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6c0 2-2 2-2 4v10a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V10c0-2-2-2-2-4V2h12z"></path><line x1="6" y1="6" x2="18" y2="6"></line><line x1="12" y1="12" x2="12" y2="14"></line></svg>`;
-    } else {
-      slot2.classList.remove('has-item', 'active-item');
-      item2.innerHTML = '';
+    // TV Duvarı
+    const horrorWallCanvas = document.createElement('canvas'); horrorWallCanvas.width = 1024; horrorWallCanvas.height = 512;
+    window.horrorWallCtx = horrorWallCanvas.getContext('2d');
+    window.horrorWallTex = new THREE.CanvasTexture(horrorWallCanvas);
+    window.horrorWallTex.magFilter = THREE.LinearFilter;
+
+    const hwTvCasing = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.5, 5.0), new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.4, metalness: 0.6 }));
+    hwTvCasing.position.set(cx + 5.95, 2.6, cz - 1.5); secretGroup.add(hwTvCasing);
+    const hwMat = new THREE.MeshBasicMaterial({ map: window.horrorWallTex });
+    const hwScreen = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 2.2), hwMat);
+    hwScreen.position.set(cx + 5.898, 2.6, cz - 1.5); hwScreen.rotation.y = -Math.PI / 2; secretGroup.add(hwScreen);
+
+    window.hwImgCache = {};
+    window.horrorListScrollY = 0;
+    function getHWImg(src, cb) {
+        if (!src) { cb(null); return; }
+        if (window.hwImgCache[src] !== undefined) { cb(window.hwImgCache[src]); return; }
+        window.hwImgCache[src] = null;
+        const img = new Image(); img.crossOrigin = 'Anonymous';
+        img.onload = () => { window.hwImgCache[src] = img; cb(img); };
+        img.onerror = () => { window.hwImgCache[src] = false; cb(null); };
+        img.src = src;
     }
-  }
-};
 
-window.toggleTablet = function() {
-  if (!hasTablet) {
-    showScreenMessage("ÖNCE ATLAS'IN ODASINDAN TABLETİ AL!");
-    return;
-  }
-  if (isTabletOpen) {
-    closeTablet();
-  } else {
-    openTablet();
-  }
-};
-
-window.openTablet = function() {
-  isTabletOpen = true;
-  document.exitPointerLock();
-  document.body.style.cursor = 'auto';
-  document.documentElement.style.cursor = 'auto';
-  const overlay = document.getElementById('tabletOverlay');
-  overlay.classList.add('open');
-  renderTabletUI();
-};
-
-window.closeTablet = function() {
-  isTabletOpen = false;
-  closeGameDetail();
-  const overlay = document.getElementById('tabletOverlay');
-  overlay.classList.remove('open');
-  if (!activeModal && gameState !== 'OUTER_DOOR') {
-    controls.lock();
-  }
-};
-
-window.switchTabletTab = function(tab) {
-  tabletActiveTab = tab;
-  closeGameDetail();
-  document.getElementById('tabHorrorBtn').classList.toggle('active', tab === 'HORROR');
-  document.getElementById('tabChillBtn').classList.toggle('active', tab === 'CHILL');
-  renderTabletUI();
-};
-
-// Tabletten Süre Filtresi Seçildiğinde Havuzu Anında Güncelle (0 ms Gecikme)
-window.setTabletTimeFilter = function(filterKey) {
-  tabletActiveTimeFilter = filterKey;
-  closeGameDetail();
-  const btns = document.querySelectorAll('.tab-filter-btn');
-  btns.forEach(b => b.classList.remove('active'));
-  const target = document.getElementById(`tflt_${filterKey}`);
-  if (target) target.classList.add('active');
-
-  // Filtrelenmiş listeyi güncelle (Kasma yapan çark çizimi kaldırıldı)
-  applyFilters();
-  renderTabletUI();
-};
-
-window.dismissWonBanner = function() {
-  lastWonGame = null;
-  document.getElementById('tabletWonBanner').style.display = 'none';
-};
-
-window.showTabletWonGame = function(game) {
-  if (!game) return;
-  lastWonGame = game;
-  const banner = document.getElementById('tabletWonBanner');
-  const img = document.getElementById('wonBannerImg');
-  const title = document.getElementById('wonBannerTitle');
-  const typeBadge = document.getElementById('wonBannerType');
-  const timeBadge = document.getElementById('wonBannerTime');
-  const desc = document.getElementById('wonBannerDesc');
-
-  img.src = getGameImagePath(game);
-  img.onerror = function() {
-    this.onerror = null;
-    this.src = getDefaultPlaceholder(game.name);
-  };
-  title.innerText = game.name || '';
-  typeBadge.innerText = game.type || 'Oyun';
-  timeBadge.innerText = game.playtime || game.time || 'Bilinmiyor';
-  desc.innerText = game.desc || '';
-
-  banner.style.display = 'flex';
-};
-
-window.openGameDetail = function(game) {
-  if (!game) return;
-  const modal = document.getElementById('tabletDetailModal');
-  const img = document.getElementById('detailModalImg');
-  const title = document.getElementById('detailModalTitle');
-  const typeBadge = document.getElementById('detailModalType');
-  const timeBadge = document.getElementById('detailModalTime');
-  const desc = document.getElementById('detailModalDesc');
-
-  img.src = getGameImagePath(game);
-  img.onerror = function() {
-    this.onerror = null;
-    this.src = getDefaultPlaceholder(game.name);
-  };
-  title.innerText = game.name || '';
-  typeBadge.innerText = game.type || 'Oyun';
-  timeBadge.innerText = game.playtime || game.time || 'Belirtilmedi';
-  desc.innerText = game.desc || 'Bu oyun için detaylı açıklama bulunmuyor.';
-
-  modal.style.display = 'flex';
-};
-
-window.closeGameDetail = function() {
-  const modal = document.getElementById('tabletDetailModal');
-  if (modal) modal.style.display = 'none';
-};
-
-function renderTabletUI() {
-  let baseList = (tabletActiveTab === 'HORROR') ? allGames : chillGames;
-
-  // Dinamik Süre Sayaçları
-  let cAll = baseList.length;
-  let cLt1 = 0, cGt1 = 0, cGt2 = 0, cGt4 = 0;
-
-  baseList.forEach(g => {
-    if (matchTimeFilter(g, 'lt1')) cLt1++;
-    if (matchTimeFilter(g, 'gt1')) cGt1++;
-    if (matchTimeFilter(g, 'gt2')) cGt2++;
-    if (matchTimeFilter(g, 'gt4')) cGt4++;
-  });
-
-  const setCnt = (id, val) => {
-    const el = document.getElementById(id);
-    if (el) el.innerText = val;
-  };
-
-  setCnt('cnt_all', cAll);
-  setCnt('cnt_lt1', cLt1);
-  setCnt('cnt_gt1', cGt1);
-  setCnt('cnt_gt2', cGt2);
-  setCnt('cnt_gt4', cGt4);
-
-  // Listelenecek oyunlar
-  let displayList = (tabletActiveTab === 'HORROR') ? gameList : window.getFilteredChillGames();
-
-  const grid = document.getElementById('tabletGamesGrid');
-  grid.innerHTML = '';
-
-  displayList.forEach(g => {
-    if (!g || g.type === 'error') return;
-    const isFav = favoriteGames.includes(g.name);
-    const card = document.createElement('div');
-    card.className = 't-game-card';
-    card.innerHTML = `
-      ${isFav ? `<img src="code/kalp.png" class="t-fav-heart" alt="Fav">` : ''}
-      <img src="${getGameImagePath(g)}" class="t-game-thumb" onerror="this.onerror=null;this.src=getDefaultPlaceholder('${(g.name||'').replace(/'/g, "\\'")}')">
-      <div class="t-game-info">
-        <div class="t-game-name">${g.name}</div>
-        <div class="t-game-sub">${(g.type || g.desc || '').substring(0, 28)}</div>
-        <div class="t-game-time">${g.playtime || g.time || ''}</div>
-      </div>
-    `;
-    card.onclick = () => {
-      openGameDetail(g);
+    window.updateHorrorWallScreen = function() {
+        const ctx = window.horrorWallCtx;
+        if (window.horrorWallMode === 'won' && window.horrorWallWonGame) {
+            const g = window.horrorWallWonGame;
+            const src = g.img || g.image || (g.steamId && !isNaN(g.steamId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.steamId}/header.jpg` : null);
+            const renderWon = (img) => {
+                ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1024, 512);
+                if (img) { ctx.drawImage(img, 0, 0, 1024, 512); }
+                drawWonInfo(ctx, g);
+                window.horrorWallTex.needsUpdate = true;
+            };
+            getHWImg(src, renderWon);
+            return;
+        } else {
+            ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1024, 512);
+        }
+        window.horrorWallTex.needsUpdate = true;
     };
-    grid.appendChild(card);
-  });
 
-  if (!grid.dataset.wheelBound) {
-    grid.dataset.wheelBound = "true";
-    grid.addEventListener('wheel', (e) => {
-      grid.scrollTop += e.deltaY;
-    }, { passive: true });
-  }
+    function drawWonInfo(ctx, g) {
+        ctx.textAlign = 'center';
+        function st(text, x, y, col, size, font) {
+            ctx.font = font || `bold ${size}px 'Courier New',monospace`;
+            ctx.fillStyle = 'rgba(0,0,0,0.95)'; ctx.fillText(text, x + 2, y + 2); ctx.fillText(text, x - 2, y + 2); ctx.fillText(text, x + 2, y - 2); ctx.fillText(text, x - 2, y - 2);
+            ctx.fillStyle = col; ctx.fillText(text, x, y);
+        }
+        const fs = g.name.length > 16 ? 58 : 80;
+        st(g.name, 512, 180, '#ffd700', fs, `bold ${fs}px 'Special Elite',cursive`);
+        st('Tür: ' + (g.type || ''), 512, 270, '#aaffaa', 28);
+        st('Süre: ' + (g.playtime || g.time || ''), 512, 325, '#aaffaa', 28);
+        window.horrorWallTex.needsUpdate = true;
+    }
 
-  if (lastWonGame) {
-    showTabletWonGame(lastWonGame);
-  }
+    window.horrorWallMode = 'idle';
+    window.updateHorrorWallScreen();
 }
