@@ -318,11 +318,10 @@ function buildCasinoRoom() {
     };
 
     window.getBjInteractText = function (targetType) {
-        if (bjIsDealerDrawing) return '[ Kurapiye Oynuyor... ]';
-        if (bjGameOver) return '[ Tıkla: Yeni El Dağıt ]';
-        const pScore = calcBjScore(playerHand);
-        if (targetType === 'BJ_DECK') return `[ Tıkla: Kart Çek (Sen: ${pScore}) ]`;
-        if (targetType === 'BJ_PLAYER_HAND') return `[ Tıkla: Kabul Et (Sen: ${pScore}) ]`;
+        if (bjIsDealerDrawing) return 'Kurapiye Oynuyor...';
+        if (bjGameOver) return 'Yeni El';
+        if (targetType === 'BJ_DECK') return 'Devam et';
+        if (targetType === 'BJ_PLAYER_HAND') return 'Kal';
         return '';
     };
 
