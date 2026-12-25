@@ -6,12 +6,26 @@
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Atlassya</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+#tvMenuOverlay{position:fixed;inset:0;background:#050506;z-index:5000;overflow:hidden;touch-action:none}
+#tvMenuCanvas{position:fixed;left:50%;top:50%;width:min(100vw * 1.85,100vh * 1.832);aspect-ratio:1408/768;transform:translate(-49.2%,-50%);outline:none}
+@media (min-aspect-ratio:1408/768){#tvMenuCanvas{width:max(100vw,100vh * 1.832);transform:translate(-50%,-50%)}}
+#tvLoadBadge{position:fixed;left:16px;bottom:14px;padding:6px 12px;border-radius:6px;background:rgba(15,4,4,0.75);border:1px solid rgba(255,140,120,0.35);color:#e8c7be;font:12px monospace;z-index:5001;pointer-events:none;display:none}
+body.tv-menu-active #crosshair,body.tv-menu-active #inventoryBar,body.tv-menu-active #interactText,body.tv-menu-active #vignette{display:none!important}
+</style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/PointerLockControls.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Reflector.js"></script>
 </head>
 <body>
-<div id="blocker"><div id="instructions"><p id="clickText">OYNAMAK İÇİN TIKLA</p><p class="hint">Hareket: W A S D &nbsp;|&nbsp; Zıplama: BOŞLUK &nbsp;|&nbsp; Eğilme: SHIFT <br><br> Tableti Aç/Kapa: Q &nbsp;|&nbsp; Eşya Al: E &nbsp;|&nbsp; Menü: ESC</p></div></div>
+<!-- Yeni Tüplü TV Ana Menü -->
+<div id="tvMenuOverlay">
+  <canvas id="tvMenuCanvas" width="1408" height="768" tabindex="0" aria-label="Televizyon menüsü. Oynamak için PLAY tuşuna tıkla."></canvas>
+  <div id="tvLoadBadge"></div>
+</div>
+
+<div id="blocker" style="display:none;"><div id="instructions"><p id="clickText">OYNAMAK İÇİN TIKLA</p><p class="hint">Hareket: W A S D &nbsp;|&nbsp; Zıplama: BOŞLUK &nbsp;|&nbsp; Eğilme: SHIFT <br><br> Tableti Aç/Kapa: Q &nbsp;|&nbsp; Eşya Al: E &nbsp;|&nbsp; Menü: ESC</p></div></div>
 <div id="crosshair"></div>
 <div id="interactText"></div>
 <div id="vignette"></div>
@@ -141,13 +155,19 @@
 <script src="js/ui.js"></script>
 
 <!-- Oda ve nesne oluşturucuları -->
+<script src="js/character.js"></script>
 <script src="js/builders-common.js"></script>
 <script src="js/room-corridor.js"></script>
 <script src="js/room-secret.js"></script>
 <script src="js/room-casino.js"></script>
 <script src="js/room-chill.js"></script>
 <script src="js/room-atlas.js"></script>
+<script src="js/room-toilet.js"></script>
+<script src="js/room-basement.js"></script>
+<script src="js/base64.js"></script>
+<script src="js/room-living.js"></script>
 <script src="js/room-garden.js"></script>
+<script src="js/tv-menu.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
