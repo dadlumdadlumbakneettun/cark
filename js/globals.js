@@ -14,6 +14,13 @@ let chillScreenCanvas, chillScreenCtx, chillScreenTex;
 let cachedGameImage = new Image();
 const eyeTarget = new THREE.Vector3(), eyeJitter = new THREE.Vector3();
 let nextJitterTime = 0;
+let eyeBallGroup = null, eyePupilMesh = null, eyeScleraMat = null;
+let eyeSeizureIntensity = 0, eyeNextSaccadeTime = 0, eyePupilTarget = 0.85, eyeNextPupilTime = 0;
+const eyeSaccadeOffset = new THREE.Vector3();
+const smileyTarget = new THREE.Vector3(), smileyJitter = new THREE.Vector3();
+let smileyNextJitterTime = 0;
+let eyeBlinkUniforms = null;
+let eyeNextBlinkTime = 0, eyeBlinkState = 0, eyeBlinkProgress = 0;
 let dice1Mesh, dice2Mesh, diceCtx1, diceCtx2, isRollingDice = false;
 let secretRoomLight;
 let masterVolume = parseFloat(localStorage.getItem('atl_vol')); if (isNaN(masterVolume)) masterVolume = 0.5;
@@ -58,6 +65,9 @@ let isFlashlightOn = false;
 let flashlightSpot = null;
 let flashlightMesh = null;
 
+// Korku Çarkı Göz Mekaniği
+let isHorrorWheelEyePlaced = false;
+
 // Tek Parça Ev: Kapılar, Duvar Engelleri & Elektrik Şalteri
 let houseDoors = {};
 let roomGroups = {};
@@ -66,6 +76,7 @@ let outerDoorOpenedFrom = null;
 let wallOccluders = [];
 let housePowerOn = true;
 let housePoweredLights = [];
+let roomLights = {};
 let breakerLeverPivot = null;
 let breakerLedMat = null;
 
