@@ -5,7 +5,62 @@ const BB_URL  = JSD_URL + '/BabylonJS/Assets@master/meshes';
 
 const gltfLoader = new THREE.GLTFLoader();
 
-// İskeletli (SkinnedMesh) ve normal modellerin gerçek tepe noktalarını hesaplayan kutu hesaplayıcı
+// Oyun başında tüm GLB modellerini arka planda yükleyip GPU'ya ön ısıtma takibi
+window._gltfTotalCount = 0;
+window._gltfLoadedCount = 0;
+window._gltfPendingWarmup = [];
+window._allGltfReady = false;
+
+window.flushGltfWarmup = function () {
+    if (typeof renderer === 'undefined' || !renderer || !scene || !camera) return;
+    if (!window._gltfPendingWarmup.length) return;
+    const queue = window._gltfPendingWarmup.splice(0, window._gltfPendingWarmup.length);
+
+    const savedVis = {};
+    for (const key in roomGroups) {
+        if (roomGroups[key]) {
+            savedVis[key] = roomGroups[key].visible;
+            roomGroups[key].visible = true;
+        }
+    }
+
+    try { renderer.compile(scene, camera); } catch (e) {}
+
+    if (typeof renderer.initTexture === 'function') {
+        const warmed = new Set();
+        const texKeys = ['map', 'bumpMap', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
+        for (let q = 0; q < queue.length; q++) {
+            const grp = queue[q];
+            if (!grp) continue;
+            grp.traverse(obj => {
+                if (!obj.isMesh || !obj.material) return;
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                for (let i = 0; i < mats.length; i++) {
+                    const m = mats[i];
+                    if (!m) continue;
+                    for (let k = 0; k < texKeys.length; k++) {
+                        const t = m[texKeys[k]];
+                        if (t && !warmed.has(t)) {
+                            warmed.add(t);
+                            try { renderer.initTexture(t); } catch (e) {}
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    // TV menü açıkken gizli 1 kare çizerek iskeletli/SkinnedMesh shader'larını da kesin derle
+    if (window.isTvMenuOpen) {
+        try { renderer.render(scene, camera); } catch (e) {}
+    }
+
+    for (const key in savedVis) {
+        if (roomGroups[key]) roomGroups[key].visible = savedVis[key];
+    }
+    if (typeof updateRoomVisibility === 'function') updateRoomVisibility();
+};
+
 function computeMeshBoundingBox(root) {
     const box = new THREE.Box3();
     let hasMesh = false;
@@ -54,8 +109,8 @@ function computeMeshBoundingBox(root) {
     return box;
 }
 
-// Modelleri hedef boyuta getiren, tabanını sıfırlayan yükleyici
 function loadModelNormalized(url, targetHeight, callback, forcedScale = null) {
+    window._gltfTotalCount++;
     gltfLoader.load(url, (gltf) => {
         const model = gltf.scene;
 
@@ -88,7 +143,7 @@ function loadModelNormalized(url, targetHeight, callback, forcedScale = null) {
         const group = new THREE.Group();
         group.add(model);
 
-       group.traverse(o => {
+        group.traverse(o => {
             if (o.isMesh) {
                 o.castShadow = false;
                 o.receiveShadow = false;
@@ -97,12 +152,24 @@ function loadModelNormalized(url, targetHeight, callback, forcedScale = null) {
         });
 
         if (callback) callback(group, gltf);
+
+        window._gltfLoadedCount++;
+        window._gltfPendingWarmup.push(group);
+        if (window.isTvMenuOpen) window.flushGltfWarmup();
+        if (window._gltfLoadedCount >= window._gltfTotalCount) {
+            window._allGltfReady = true;
+            if (typeof window.onAllGltfModelsLoaded === 'function') window.onAllGltfModelsLoaded();
+        }
     }, undefined, (err) => {
         console.warn('Model yüklenemedi:', url, err);
+        window._gltfLoadedCount++;
+        if (window._gltfLoadedCount >= window._gltfTotalCount) {
+            window._allGltfReady = true;
+            if (typeof window.onAllGltfModelsLoaded === 'function') window.onAllGltfModelsLoaded();
+        }
     });
 }
 
-// Mermer ve altın varaklı sergi kaidesi
 function createPedestal(parent, x, z, rotY = 0) {
     const group = new THREE.Group();
     group.position.set(x, 0, z);
@@ -182,7 +249,6 @@ function addKnob(d, flip = false) {
     d.add(k1); d.add(k2);
 }
 
-// Duvarı kapı boşluklarına göre UV dokusunu bozmadan parçalara bölen yardımcı
 function buildWallWithDoorways(parent, wallW, wallH, wx, wz, rotY, wallMat, holes, onMeshCreated) {
     const sorted = [...holes].sort((a, b) => a.u0 - b.u0);
 
@@ -230,7 +296,6 @@ function buildWallWithDoorways(parent, wallW, wallH, wx, wz, rotY, wallMat, hole
     if (wallW / 2 > curU + 0.001) addSeg(curU, wallW / 2, 0, wallH);
 }
 
-// İki oda arasında pervaz, eşik ve açılıp kapanabilir menteşeli kapı oluşturan yardımcı
 function createDoorwayPortal(opts) {
     const {
         doorId, x, z, axis,
@@ -269,7 +334,6 @@ function createDoorwayPortal(opts) {
 
     frameGroup.add(j1, j2, lintel, threshold);
     scene.add(frameGroup);
-    wallOccluders.push(j1, j2, lintel);
 
     const pivot = new THREE.Group();
     if (axis === 'x') {
@@ -280,7 +344,6 @@ function createDoorwayPortal(opts) {
     pivot.rotation.y = closedRotY;
     scene.add(pivot);
 
-    // Arka yüz (-Z) dokusunun yatay aynalanmasını düzelt ki kilit/kol her iki yüzde de mandal kenarında kalsın
     const doorGeo = new THREE.BoxGeometry(doorW, doorH, doorThick);
     const uvAttr = doorGeo.attributes.uv;
     const normAttr = doorGeo.attributes.normal;
@@ -315,6 +378,7 @@ function createDoorwayPortal(opts) {
 
     houseDoors[doorId] = {
         id: doorId,
+        frameGroup: frameGroup,
         pivot: pivot,
         doorMesh: doorMesh,
         closedRotY: closedRotY,
@@ -328,7 +392,6 @@ function createDoorwayPortal(opts) {
     return houseDoors[doorId];
 }
 
-// Oyuncuyu Takip Eden Tilki
 function initFox() {
     loadModelNormalized(KH_URL + '/Fox/glTF-Binary/Fox.glb', 1.4, (fGroup, gltf) => {
         foxGroup = fGroup;
