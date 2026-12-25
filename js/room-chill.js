@@ -265,13 +265,13 @@ function buildChillRoom() {
     scene.add(chillGroup);
     roomGroups.CHILL_ROOM = chillGroup;
 
-    const cx = 0, cz = 12.2;
+    // Tek parça L-koridorun güney ucuna bağlanır (z: 10.0..22.0)
+    const cx = 0, cz = 16.0;
     initChillWallBase();
     const floorTex = createFloorTexture('#ffb3c6', '#ffc2d1');
     const ceilTex = createCeilingTexture();
     const floorMat = new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.8 });
 
-    // Işık scene üzerinde tutulur (oda gizlenince shader yeniden derlenmez)
     const light = new THREE.PointLight(0xffd5e2, 0.85, 13);
     light.position.set(cx, 3.8, cz);
     scene.add(light);
@@ -366,7 +366,7 @@ function buildChillRoom() {
     const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 0.9, 32), new THREE.MeshStandardMaterial({ color: '#ff9999', roughness: 0.6 })); leg.position.y = 0.45; tableGroup.add(leg);
     const wheelTex = createRouletteTexture(window.getFilteredChillGames ? window.getFilteredChillGames() : chillGames, true);
     const wheelMats = [new THREE.MeshStandardMaterial({ color: '#ff66b2', roughness: 0.5 }), new THREE.MeshStandardMaterial({ map: wheelTex, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: '#ffcc99', roughness: 0.8 })];
-    chillWheelMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 128), wheelMats); chillWheelMesh.position.y = 1.0; chillWheelMesh.userData = { type: 'WHEEL_CHILL' }; tableGroup.add(chillWheelMesh); objects.push(chillWheelMesh);
+   chillWheelMesh = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 0.2, 64), wheelMats); chillWheelMesh.position.y = 1.0; chillWheelMesh.userData = { type: 'WHEEL_CHILL' }; tableGroup.add(chillWheelMesh); objects.push(chillWheelMesh);
     smileyGroup = new THREE.Group(); smileyGroup.position.set(0, 1.1, 0); tableGroup.add(smileyGroup);
     const smTex = createSmileyTexture();
     const smileyMesh = new THREE.Mesh(new THREE.SphereGeometry(0.48, 64, 64), new THREE.MeshStandardMaterial({ map: smTex, roughness: 0.4, metalness: 0.1 })); smileyMesh.rotation.y = -Math.PI / 2; smileyGroup.add(smileyMesh);
@@ -425,7 +425,6 @@ function buildChillRoom() {
     window.chillWallMode = 'idle';
     window.updateChillWallScreen();
 
-    // Korse Büstü
     const corsetX = cx + 4.2, corsetZ = cz + 4.5;
     const corsetAngle = Math.atan2(cx - corsetX, cz - corsetZ);
     const corsetPedestal = createPedestal(chillGroup, corsetX, corsetZ, corsetAngle);
