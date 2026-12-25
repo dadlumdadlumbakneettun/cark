@@ -512,6 +512,15 @@ const allGames = [
     "steamId": "5356470",
     "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/5356470/3e3dd7a994a836e1d4402e10821822658e4fba76/header.jpg?t=1793026232",
     "year": 2026
+  },
+  {
+    "name": "Perceptum",
+    "type": "Korku, demo",
+    "playtime": "1 saat",
+    "desc": "Bir ailenin ortadan kaybolmasını araştıran bir medyum olarak oynadığınız psikolojik bir korku oyunu. Bunaltıcı atmosfere sahip bir evi keşfedin, öte tarafı duymak için gözlerinizi kapatın, görünmez olanı görmek için aynanızı kullanın ve duvarlarında gizli kalmış gerçeği ortaya çıkarın.",
+    "steamId": "4124340",
+    "image": "https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/4124340/b132dcdfe2dd4517e0a52fa283d801914001d317/header.jpg?t=1798020915",
+    "year": 2027
   }
 ];
 
