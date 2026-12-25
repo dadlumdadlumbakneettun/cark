@@ -11,10 +11,10 @@ function addNoise(ctx, w, h, alpha) {
 
 function createCeilingTexture() {
   if (window._texCache.ceiling) return window._texCache.ceiling;
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const ctx = c.getContext('2d');
-  ctx.fillStyle = '#b0a68a'; ctx.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 30000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; ctx.beginPath(); ctx.arc(Math.random() * 1024, Math.random() * 1024, Math.random() * 3, 0, Math.PI * 2); ctx.fill(); }
-  addNoise(ctx, 1024, 1024, 0.05);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const ctx = c.getContext('2d');
+  ctx.fillStyle = '#b0a68a'; ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 6000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.05})`; const sz = Math.random() * 2 + 1; ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz); }
+  addNoise(ctx, 512, 512, 0.05);
   const tex = new THREE.CanvasTexture(c); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(4, 4);
   window._texCache.ceiling = tex;
   return tex;
@@ -39,9 +39,9 @@ function createWoodTexture(baseColor, veinColor) {
 function createFeltTexture(color) {
   const key = `felt|${color}`;
   if (window._texCache[key]) return window._texCache[key];
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const ctx = c.getContext('2d');
-  ctx.fillStyle = color; ctx.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 200000; i++) { ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)'; ctx.fillRect(Math.random() * 1024, Math.random() * 1024, 2, 2); }
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const ctx = c.getContext('2d');
+  ctx.fillStyle = color; ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 30000; i++) { ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)'; ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2); }
   const tex = new THREE.CanvasTexture(c);
   window._texCache[key] = tex;
   return tex;
@@ -50,10 +50,10 @@ function createFeltTexture(color) {
 function createLeatherTexture(baseColor) {
   const key = `leather|${baseColor}`;
   if (window._texCache[key]) return window._texCache[key];
-  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const ctx = c.getContext('2d');
-  ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 1024, 1024);
-  for (let i = 0; i < 150000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; ctx.beginPath(); ctx.arc(Math.random() * 1024, Math.random() * 1024, Math.random() * 2 + 1, 0, Math.PI * 2); ctx.fill(); }
-  addNoise(ctx, 1024, 1024, 0.06);
+  const c = document.createElement('canvas'); c.width = 512; c.height = 512; const ctx = c.getContext('2d');
+  ctx.fillStyle = baseColor; ctx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 20000; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; const sz = Math.random() * 2 + 1; ctx.fillRect(Math.random() * 512, Math.random() * 512, sz, sz); }
+  addNoise(ctx, 512, 512, 0.06);
   const tex = new THREE.CanvasTexture(c);
   window._texCache[key] = tex;
   return tex;
@@ -220,57 +220,312 @@ function drawDiceCanvas(ctx, val) {
   const c = 128, l = 64, r = 192;
   if (val === 1) { drawDot(c, c); } else if (val === 2) { drawDot(l, l); drawDot(r, r); } else if (val === 3) { drawDot(l, l); drawDot(c, c); drawDot(r, r); } else if (val === 4) { drawDot(l, l); drawDot(r, r); drawDot(l, r); drawDot(r, l); } else if (val === 5) { drawDot(l, l); drawDot(r, r); drawDot(l, r); drawDot(r, l); drawDot(c, c); } else if (val === 6) { drawDot(l, l); drawDot(r, r); drawDot(l, r); drawDot(r, l); drawDot(l, c); drawDot(r, c); }
 }
-
 function createRouletteTexture(list, isChill) {
-  const canvas = document.createElement('canvas'); canvas.width = 2048; canvas.height = 2048; const ctx = canvas.getContext('2d'); const cx = 1024, cy = 1024;
+  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 1024; const ctx = canvas.getContext('2d'); const cx = 512, cy = 512;
   let renderList = (!list || list.length === 0) ? [{ name: 'OYUN KALMADI' }] : list;
   const segments = renderList.length; const sliceAngle = (2 * Math.PI) / segments; const chillColors = ['#ff9999', '#ffcc99', '#ffff99', '#99ff99', '#99ccff', '#cc99ff'];
-  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 2048, 2048);
+  ctx.fillStyle = '#111'; ctx.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < segments; i++) {
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 1000, i * sliceAngle, (i + 1) * sliceAngle);
+    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 500, i * sliceAngle, (i + 1) * sliceAngle);
     if (isChill) {
       ctx.fillStyle = chillColors[i % chillColors.length];
     } else {
       let color = (i % 2 === 0) ? '#b01010' : '#222222';
-      let g = ctx.createRadialGradient(cx, cy, 200, cx, cy, 1000);
+      let g = ctx.createRadialGradient(cx, cy, 100, cx, cy, 500);
       g.addColorStop(0, (i % 2 === 0) ? '#600000' : '#0a0a0a');
       g.addColorStop(1, color);
       ctx.fillStyle = g;
     }
-    ctx.fill(); ctx.strokeStyle = isChill ? '#fff' : '#d4af37'; ctx.lineWidth = 8; ctx.stroke();
-    if (!isChill) { ctx.save(); ctx.clip(); addNoise(ctx, 2048, 2048, 0.02); ctx.restore(); }
+    ctx.fill(); ctx.strokeStyle = isChill ? '#fff' : '#d4af37'; ctx.lineWidth = 4; ctx.stroke();
     ctx.save(); ctx.translate(cx, cy); ctx.rotate((i * sliceAngle) + sliceAngle / 2);
     ctx.textAlign = "right"; ctx.textBaseline = "middle";
-    ctx.fillStyle = "#000"; ctx.font = "bold 34px 'Courier New', monospace";
-    ctx.fillText(renderList[i].name, 954, 4);
-    if (!isChill) { ctx.fillStyle = "#fff"; ctx.fillText(renderList[i].name, 950, 0); }
+    ctx.fillStyle = "#000"; ctx.font = "bold 17px 'Courier New', monospace";
+    ctx.fillText(renderList[i].name, 477, 2);
+    if (!isChill) { ctx.fillStyle = "#fff"; ctx.fillText(renderList[i].name, 475, 0); }
     ctx.restore();
   }
-  ctx.beginPath(); ctx.arc(cx, cy, 1000, 0, Math.PI * 2); ctx.lineWidth = 24; ctx.strokeStyle = isChill ? '#ff66b2' : '#ffd700'; ctx.stroke();
-  ctx.lineWidth = 8; ctx.strokeStyle = isChill ? '#fff' : '#aa7000'; ctx.stroke();
+  if (!isChill) addNoise(ctx, 1024, 1024, 0.02);
+  ctx.beginPath(); ctx.arc(cx, cy, 500, 0, Math.PI * 2); ctx.lineWidth = 12; ctx.strokeStyle = isChill ? '#ff66b2' : '#ffd700'; ctx.stroke();
+  ctx.lineWidth = 4; ctx.strokeStyle = isChill ? '#fff' : '#aa7000'; ctx.stroke();
   return new THREE.CanvasTexture(canvas);
 }
 
-function createEyeTexture() {
-  if (window._texCache.eye) return window._texCache.eye;
-  const canvas = document.createElement('canvas'); canvas.width = 1024; canvas.height = 1024; const ctx = canvas.getContext('2d'); const cx = 512, cy = 512;
-  const scleraGrad = ctx.createRadialGradient(cx, cy, 150, cx, cy, 512); scleraGrad.addColorStop(0, '#ffffff'); scleraGrad.addColorStop(0.7, '#f5e6e6'); scleraGrad.addColorStop(1, '#801010');
-  ctx.fillStyle = scleraGrad; ctx.fillRect(0, 0, 1024, 1024); ctx.lineCap = 'round';
-  for (let i = 0; i < 100; i++) {
-    ctx.strokeStyle = `rgba(200, 20, 20, ${Math.random() * 0.5 + 0.1})`; ctx.lineWidth = Math.random() * 4 + 1; ctx.beginPath();
-    let angle = Math.random() * Math.PI * 2, r1 = 512, r2 = 150 + Math.random() * 150, x = cx + Math.cos(angle) * r1, y = cy + Math.sin(angle) * r1; ctx.moveTo(x, y);
-    for (let j = 0; j < 5; j++) { let stepR = r1 - ((r1 - r2) / 5) * j; angle += (Math.random() - 0.5) * 0.5; x = cx + Math.cos(angle) * stepR; y = cy + Math.sin(angle) * stepR; ctx.lineTo(x, y); }
+function _drawWrappedLine(ctx, x1, y1, x2, y2) {
+  for (const ox of [-1024, 0, 1024]) {
+    ctx.beginPath();
+    ctx.moveTo(x1 + ox, y1);
+    ctx.lineTo(x2 + ox, y2);
     ctx.stroke();
   }
-  const irisRadius = 160; ctx.fillStyle = '#050505'; ctx.beginPath(); ctx.arc(cx, cy, irisRadius + 4, 0, Math.PI * 2); ctx.fill();
-  const irisGrad = ctx.createRadialGradient(cx, cy, 30, cx, cy, irisRadius); irisGrad.addColorStop(0, '#c4862b'); irisGrad.addColorStop(0.6, '#6a2000'); irisGrad.addColorStop(1, '#110400');
-  ctx.fillStyle = irisGrad; ctx.beginPath(); ctx.arc(cx, cy, irisRadius, 0, Math.PI * 2); ctx.fill();
-  for (let i = 0; i < 400; i++) { let angle = Math.random() * Math.PI * 2, inner = 30 + Math.random() * 50, outer = inner + Math.random() * 80; ctx.strokeStyle = Math.random() > 0.5 ? 'rgba(255,200,100,0.3)' : 'rgba(0,0,0,0.5)'; ctx.lineWidth = Math.random() * 3; ctx.beginPath(); ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner); ctx.lineTo(cx + Math.cos(angle) * outer, cy + Math.sin(angle) * outer); ctx.stroke(); }
-  ctx.fillStyle = '#000000'; ctx.beginPath(); ctx.arc(cx, cy, 50, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.6)'; ctx.beginPath(); ctx.arc(cx + 40, cy - 50, 25, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.4)'; ctx.beginPath(); ctx.arc(cx + 65, cy - 25, 12, 0, Math.PI * 2); ctx.fill();
+}
+
+function _buildEyeScleraTextures() {
+  if (window._texCache.eye && window._texCache.eyeBump) return;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 1024;
+  const ctx = canvas.getContext('2d');
+
+  const bumpCanvas = document.createElement('canvas');
+  bumpCanvas.width = 1024; bumpCanvas.height = 1024;
+  const bCtx = bumpCanvas.getContext('2d');
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, 1024, 1024);
+
+  const bg = ctx.createLinearGradient(0, 110, 0, 1024);
+  bg.addColorStop(0.0, '#cfc8be');
+  bg.addColorStop(0.06, '#f2ece2');
+  bg.addColorStop(0.38, '#efe6da');
+  bg.addColorStop(0.65, '#dfb5ab');
+  bg.addColorStop(0.85, '#aa4542');
+  bg.addColorStop(1.0, '#661416');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 1024);
+
+  for (let i = 0; i < 240; i++) {
+    const x = Math.random() * 1024;
+    const y = 120 + Math.random() * 880;
+    const r = 18 + Math.random() * 55;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const tint = Math.random() > 0.5 ? 'rgba(180,60,55,0.04)' : 'rgba(215,200,175,0.06)';
+    g.addColorStop(0, tint);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    for (const ox of [-1024, 0, 1024]) {
+      ctx.beginPath();
+      ctx.arc(x + ox, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.lineCap = 'round';
+  bCtx.lineCap = 'round';
+
+  function growVein(x, y, angle, segLen, width, depth) {
+    if (depth <= 0 || y < 130) return;
+    const steps = 4 + Math.floor(Math.random() * 4);
+    let cx = x, cy = y, ca = angle;
+
+    for (let s = 0; s < steps; s++) {
+      ca += (Math.random() - 0.5) * 0.42;
+      const nx = cx + Math.cos(ca) * segLen;
+      const ny = cy + Math.sin(ca) * segLen;
+      if (ny < 125) break;
+
+      const t = Math.max(0, Math.min(1, (ny - 130) / 850));
+      const rCol = Math.round(185 - t * 65);
+      const gCol = Math.round(28 - t * 18);
+      const bCol = Math.round(28 - t * 15);
+      const alpha = 0.22 + depth * 0.16 + t * 0.18;
+
+      ctx.strokeStyle = `rgba(${rCol},${gCol},${bCol},${Math.min(0.85, alpha)})`;
+      ctx.lineWidth = width;
+      _drawWrappedLine(ctx, cx, cy, nx, ny);
+
+      bCtx.strokeStyle = `rgba(235,235,235,${Math.min(0.7, alpha * 0.85)})`;
+      bCtx.lineWidth = width * 1.15;
+      _drawWrappedLine(bCtx, cx, cy, nx, ny);
+
+      if (depth > 1 && Math.random() < 0.42) {
+        const branchSign = Math.random() > 0.5 ? 1 : -1;
+        growVein(nx, ny, ca + branchSign * (0.32 + Math.random() * 0.45), segLen * 0.82, width * 0.62, depth - 1);
+      }
+      cx = nx; cy = ny;
+    }
+
+    if (depth > 1 && cy > 155) {
+      growVein(cx, cy, ca + (Math.random() - 0.5) * 0.35, segLen * 0.86, width * 0.72, depth - 1);
+    }
+  }
+
+  const trunkCount = 28;
+  for (let i = 0; i < trunkCount; i++) {
+    const startX = (i / trunkCount) * 1024 + (Math.random() - 0.5) * 28;
+    const startY = 890 + Math.random() * 120;
+    const startAngle = -Math.PI / 2 + (Math.random() - 0.5) * 0.45;
+    growVein(startX, startY, startAngle, 22 + Math.random() * 14, 3.2 + Math.random() * 2.2, 4);
+  }
+
+  for (let i = 0; i < 45; i++) {
+    const sx = Math.random() * 1024;
+    const sy = 210 + Math.random() * 140;
+    growVein(sx, sy, -Math.PI / 2 + (Math.random() - 0.5) * 0.9, 10, 1.1, 2);
+  }
+
+  addNoise(ctx, 1024, 1024, 0.035);
+
   const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  const bumpTex = new THREE.CanvasTexture(bumpCanvas);
+  bumpTex.wrapS = THREE.RepeatWrapping;
+
   window._texCache.eye = tex;
+  window._texCache.eyeBump = bumpTex;
+}
+
+function createEyeTexture() {
+  _buildEyeScleraTextures();
+  return window._texCache.eye;
+}
+
+function createEyeBumpTexture() {
+  _buildEyeScleraTextures();
+  return window._texCache.eyeBump;
+}
+
+function createIrisTexture() {
+  if (window._texCache.iris) return window._texCache.iris;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const cx = 256, cy = 256;
+
+  const grad = ctx.createRadialGradient(cx, cy, 35, cx, cy, 254);
+  grad.addColorStop(0.0, '#120702');
+  grad.addColorStop(0.28, '#4a2107');
+  grad.addColorStop(0.46, '#c77a22');
+  grad.addColorStop(0.72, '#783c10');
+  grad.addColorStop(0.88, '#2b1307');
+  grad.addColorStop(1.0, '#0d0706');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 780; i++) {
+    const a = (i / 780) * Math.PI * 2 + (Math.random() - 0.5) * 0.02;
+    const r0 = 38 + Math.random() * 25;
+    const r1 = 155 + Math.random() * 82;
+    const midR = (r0 + r1) * 0.5;
+    const wobble = (Math.random() - 0.5) * 0.06;
+
+    const palette = ['#f5be58', '#d48228', '#5e2b09', '#ffd98a', '#8c3f11'];
+    ctx.strokeStyle = palette[Math.floor(Math.random() * palette.length)];
+    ctx.globalAlpha = 0.14 + Math.random() * 0.28;
+    ctx.lineWidth = 0.8 + Math.random() * 1.8;
+
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.quadraticCurveTo(
+      cx + Math.cos(a + wobble) * midR,
+      cy + Math.sin(a + wobble) * midR,
+      cx + Math.cos(a) * r1,
+      cy + Math.sin(a) * r1
+    );
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1.0;
+
+  ctx.strokeStyle = 'rgba(255, 208, 120, 0.55)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  for (let s = 0; s <= 120; s++) {
+    const a = (s / 120) * Math.PI * 2;
+    const rr = 108 + Math.sin(a * 11) * 7 + Math.cos(a * 19) * 5;
+    const px = cx + Math.cos(a) * rr;
+    const py = cy + Math.sin(a) * rr;
+    if (s === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.stroke();
+
+  for (let i = 0; i < 42; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = 112 + Math.random() * 78;
+    ctx.save();
+    ctx.translate(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr);
+    ctx.rotate(a);
+    ctx.fillStyle = 'rgba(18, 6, 2, 0.55)';
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 12 + Math.random() * 14, 4 + Math.random() * 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const limbus = ctx.createRadialGradient(cx, cy, 195, cx, cy, 256);
+  limbus.addColorStop(0, 'rgba(0,0,0,0)');
+  limbus.addColorStop(1, 'rgba(8,5,5,0.92)');
+  ctx.fillStyle = limbus;
+  ctx.fillRect(0, 0, 512, 512);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  window._texCache.iris = tex;
+  return tex;
+}
+
+function createIrisBumpTexture() {
+  if (window._texCache.irisBump) return window._texCache.irisBump;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  const cx = 256, cy = 256;
+  ctx.fillStyle = '#555555';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 420; i++) {
+    const a = (i / 420) * Math.PI * 2;
+    ctx.strokeStyle = i % 2 === 0 ? 'rgba(235,235,235,0.4)' : 'rgba(30,30,30,0.4)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * 35, cy + Math.sin(a) * 35);
+    ctx.lineTo(cx + Math.cos(a) * 240, cy + Math.sin(a) * 240);
+    ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  window._texCache.irisBump = tex;
+  return tex;
+}
+
+function createPupilTexture() {
+  if (window._texCache.pupil) return window._texCache.pupil;
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(128, 128, 98, 128, 128, 128);
+  g.addColorStop(0.0, 'rgba(0,0,0,1)');
+  g.addColorStop(0.82, 'rgba(0,0,0,0.98)');
+  g.addColorStop(1.0, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(canvas);
+  window._texCache.pupil = tex;
+  return tex;
+}
+function createEyelidTexture() {
+  if (window._texCache.eyelid) return window._texCache.eyelid;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // 360° dış yuva ve kapaklar için kesintisiz organik et/deri dokusu
+  ctx.fillStyle = '#471819';
+  ctx.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 220; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, r = 14 + Math.random() * 44;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const col = Math.random() > 0.5 ? 'rgba(115,38,36,0.16)' : 'rgba(26,5,7,0.18)';
+    g.addColorStop(0, col);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    for (const ox of [-512, 0, 512]) {
+      ctx.beginPath(); ctx.arc(x + ox, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  ctx.strokeStyle = 'rgba(155, 22, 28, 0.28)';
+  ctx.lineWidth = 1.6;
+  for (let i = 0; i < 45; i++) {
+    const sx = Math.random() * 512, sy = Math.random() * 512;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.quadraticCurveTo(sx + (Math.random() - 0.5) * 40, sy + (Math.random() - 0.5) * 40, sx + (Math.random() - 0.5) * 70, sy + (Math.random() - 0.5) * 70);
+    ctx.stroke();
+  }
+
+  addNoise(ctx, 512, 512, 0.05);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  window._texCache.eyelid = tex;
   return tex;
 }
 
